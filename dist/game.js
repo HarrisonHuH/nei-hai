@@ -1,0 +1,498 @@
+(() => {
+  'use strict';
+
+  const { fighters, levels, cycles } = window.NeonContent;
+  const $ = (id) => document.getElementById(id);
+  const ui = Object.fromEntries([
+    'titleScreen', 'gameScreen', 'gameCanvas', 'arena', 'fighterGrid', 'fighterDetail', 'startLabel', 'startButton',
+    'newButton', 'mapButton', 'helpButton', 'homeButton', 'soundButton', 'pauseButton', 'fullscreenButton',
+    'footerProgress', 'gameChapter', 'gameStage', 'hudIcon', 'hudName', 'hudHpText', 'hudHp', 'hudEnergy', 'hudWave',
+    'hudScore', 'hudBoss', 'hudBossName', 'hudBossPhase', 'hudBossHp', 'hudCombo', 'hudComboCount', 'battleBanner',
+    'bannerLabel', 'bannerTitle', 'bannerText', 'battleHint', 'combatStatus', 'combatSkill', 'combatUltimate',
+    'panel', 'panelKicker', 'panelTitle', 'panelContent', 'panelActions', 'panelClose',
+  ].map((id) => [id, $(id)]));
+
+  const SAVE_KEY = 'neon-requiem-arcade-v1';
+  const ordinal = (index) => String(index + 1).padStart(2, '0');
+  const icon = (name) => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  const valueInRange = (value, max) => Math.min(max, Math.max(0, Math.floor(Number(value) || 0)));
+  const cycleInfo = (cycle) => cycles[Math.min(cycles.length, cycle) - 1];
+  const cycleLabel = (cycle) => `第 ${cycle} 周目`;
+  const formatScore = (score) => Math.floor(score).toLocaleString('zh-CN');
+
+  function readProfile() {
+    let stored = {};
+    try { stored = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch { /* Play in memory. */ }
+    const checkpoints = {};
+    for (const fighter of fighters) {
+      const saved = stored.checkpoints?.[fighter.id];
+      const cycle = valueInRange(saved?.cycle, cycles.length);
+      if (cycle) checkpoints[fighter.id] = {
+        cycle, stage: valueInRange(saved.stage, levels.length - 1), score: valueInRange(saved.score, 1e9),
+      };
+    }
+    return {
+      selected: fighters.some((fighter) => fighter.id === stored.selected) ? stored.selected : fighters[0].id,
+      sound: stored.sound !== false,
+      bestScore: valueInRange(stored.bestScore, 1e9),
+      clearedCycle: valueInRange(stored.clearedCycle, cycles.length),
+      reachedStage: valueInRange(stored.reachedStage, levels.length),
+      checkpoints,
+    };
+  }
+
+  const profile = readProfile();
+  const heldKeys = new Set();
+  const touches = new Map();
+  const pressed = new Set();
+  const heldActions = new Set(['left', 'right', 'guard']);
+  const bindings = {
+    KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'jump', KeyW: 'jump',
+    ArrowUp: 'jump', KeyJ: 'attack', KeyK: 'skill', KeyL: 'dash', KeyI: 'guard', KeyU: 'ultimate', ShiftLeft: 'dash',
+  };
+  const renderer = new window.NeonRenderer(ui.gameCanvas, { backdrop: 'city.webp' });
+  const engine = new window.NeonEngine({ ...window.NeonContent, onEvent: onBattleEvent });
+  let mode = 'title';
+  let panelDismiss = null;
+  let bannerTimeout = 0;
+  let endingAt = 0;
+  let stageEntry = null;
+  let lastFrame = performance.now();
+  let accumulator = 0;
+  let audioContext = null;
+  let master = null;
+  let nextBeat = 0;
+  let beat = 0;
+  let hudStage = null;
+
+  function saveProfile() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch { /* Play in memory. */ }
+  }
+
+  function updateTitle() {
+    const selected = fighters.find((fighter) => fighter.id === profile.selected);
+    const checkpoint = profile.checkpoints[selected.id];
+    ui.startLabel.textContent = checkpoint ? '继续行动' : '开始行动';
+    ui.newButton.hidden = !checkpoint;
+    ui.fighterDetail.textContent = `${selected.tagline} · ${selected.skill.name} / ${selected.ultimate.name}`;
+    for (const card of ui.fighterGrid.children) card.setAttribute('aria-pressed', String(card.dataset.fighter === selected.id));
+    ui.footerProgress.textContent = profile.bestScore ? `最佳行动 ${formatScore(profile.bestScore)} PTS` : '';
+  }
+
+  function buildRoster() {
+    for (const fighter of fighters) {
+      const card = document.createElement('button');
+      card.className = 'fighter-card';
+      card.type = 'button';
+      card.dataset.fighter = fighter.id;
+      card.style.setProperty('--fighter', fighter.color);
+      card.title = `${fighter.bio}\n${fighter.skill.name} · ${fighter.skill.description}\n${fighter.ultimate.name} · ${fighter.ultimate.description}`;
+      card.innerHTML = `<span class="fighter-icon">${icon(fighter.id)}</span><span><strong>${fighter.name}</strong><small>${fighter.en}</small><em>${fighter.role}</em></span>`;
+      card.addEventListener('click', () => {
+        profile.selected = fighter.id;
+        saveProfile();
+        updateTitle();
+        wakeAudio();
+        cue('select');
+      });
+      ui.fighterGrid.append(card);
+    }
+    updateTitle();
+  }
+
+  function showPanel(kicker, title, html, actions, dismiss = () => {}) {
+    releaseInputs();
+    panelDismiss = dismiss;
+    ui.panelKicker.textContent = kicker;
+    ui.panelTitle.textContent = title;
+    ui.panelContent.innerHTML = html;
+    ui.panelActions.replaceChildren();
+    actions.forEach(({ label, run, primary }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `btn ${primary ? 'btn-primary' : 'btn-secondary'}`;
+      button.textContent = label;
+      button.addEventListener('click', run);
+      ui.panelActions.append(button);
+    });
+    if (!ui.panel.open) ui.panel.showModal();
+    (ui.panelActions.querySelector('.btn-primary') || ui.panelClose).focus();
+  }
+
+  function closePanel(restore = false) {
+    const dismiss = panelDismiss;
+    panelDismiss = null;
+    if (ui.panel.open) ui.panel.close();
+    if (restore) {
+      dismiss?.();
+      if (mode === 'game' && engine.state.status === 'playing') ui.gameCanvas.focus({ preventScroll: true });
+    }
+  }
+
+  function showHelp() {
+    const fighter = fighters.find((entry) => entry.id === profile.selected);
+    const keyboard = [
+      ['<kbd>A</kbd><kbd>D</kbd>', '移动（也可用方向键）'], ['<kbd>SPACE</kbd>', '跳跃'],
+      ['<kbd>J</kbd>', '连续轻按接三段连击'], ['<kbd>K</kbd>', `技能 · ${fighter.skill.name}`],
+      ['<kbd>L</kbd>', '无敌闪避'], ['<kbd>I</kbd>', '格挡 / 精准弹反'],
+      ['<kbd>U</kbd>', `奥义 · ${fighter.ultimate.name}`], ['<kbd>ESC</kbd>', '暂停'],
+    ];
+    showPanel('COMBAT MANUAL', '操作指南', `<p>向右突破封锁，打倒每个街区的守卫和首领。攻击命中与弹反会积累能量，能量充满后即可释放奥义。</p><div class="guide-grid">${keyboard.map(([key, label]) => `<div>${key} ${label}</div>`).join('')}</div><h3>${fighter.name} · ${fighter.role}</h3><p>${fighter.bio}</p><p>敌人出现预警时，闪避或在命中前按下格挡。精准格挡可把远程弹丸弹回去。手机可横屏游玩，触控按钮位于战场下方。</p>`, [
+      { label: '明白了', primary: true, run: () => closePanel(true) },
+    ]);
+  }
+
+  function showMap() {
+    const checkpoint = profile.checkpoints[profile.selected];
+    const current = mode === 'game' ? engine.state.stage : checkpoint?.stage ?? 0;
+    const map = levels.map((level, index) => `<li class="map-node${index === current ? ' is-current' : ''}"><span>${ordinal(index)}</span><strong>${level.name}</strong><small>${level.en}${index < profile.reachedStage ? ' · 已突破' : ''}</small></li>`).join('');
+    const routes = cycles.map((cycle, index) => `<li class="cycle-node"><strong>${cycleLabel(index + 1)} · ${cycle.name}</strong><small>${cycle.description}</small></li>`).join('');
+    showPanel('CITY ROUTE', '临渊城行动地图', `<ol class="map-list">${map}</ol><h3>黑潮轮回</h3><ol class="cycle-list">${routes}</ol>`, [
+      { label: '返回', primary: true, run: () => closePanel(true) },
+    ]);
+  }
+
+  function rememberCheckpoint(cycle, stage, score) {
+    profile.checkpoints[profile.selected] = { cycle, stage, score };
+    saveProfile();
+  }
+
+  function begin(cycle, stage, score = 0) {
+    closePanel();
+    wakeAudio();
+    cue('start');
+    mode = 'game';
+    document.body.classList.add('playing');
+    ui.titleScreen.hidden = true;
+    ui.gameScreen.hidden = false;
+    stageEntry = { cycle, stage, score };
+    rememberCheckpoint(cycle, stage, score);
+    endingAt = 0;
+    hudStage = null;
+    renderer.reset?.();
+    const state = engine.reset(profile.selected, cycle, stage);
+    state.score = score;
+    releaseInputs();
+    accumulator = 0;
+    nextBeat = 0;
+    beat = 0;
+    updateHud(state);
+    renderer.render(state, 0, state.time);
+    window.scrollTo(0, 0);
+    ui.gameCanvas.focus({ preventScroll: true });
+  }
+
+  function startSelected() {
+    const saved = profile.checkpoints[profile.selected];
+    begin(saved?.cycle ?? 1, saved?.stage ?? 0, saved?.score ?? 0);
+  }
+
+  function returnToTitle() {
+    closePanel();
+    releaseInputs();
+    mode = 'title';
+    endingAt = 0;
+    document.body.classList.remove('playing');
+    ui.gameScreen.hidden = true;
+    ui.titleScreen.hidden = false;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    updateTitle();
+    ui.startButton.focus();
+  }
+
+  function pause() {
+    if (mode !== 'game' || ui.panel.open || engine.state.status !== 'playing') return;
+    showPanel('SIGNAL PAUSED', '行动暂停', '<p>返回主菜单后，可从本关起点继续行动。</p>', [
+      { label: '继续战斗', primary: true, run: () => closePanel(true) },
+      { label: '重打本关', run: () => begin(stageEntry.cycle, stageEntry.stage, stageEntry.score) },
+      { label: '主菜单', run: returnToTitle },
+    ]);
+  }
+
+  function showBanner(label, title, description, duration = 2.2) {
+    ui.bannerLabel.textContent = label;
+    ui.bannerTitle.textContent = title;
+    ui.bannerText.textContent = description;
+    ui.battleBanner.hidden = false;
+    bannerTimeout = duration;
+  }
+
+  function onBattleEvent(type, detail) {
+    renderer.event(type, detail);
+    cue(type, detail);
+    const state = engine.state;
+    if (type === 'stage') {
+      showBanner(`STAGE ${ordinal(detail.stage)} · ${cycleInfo(state.cycle).en}`, detail.level.name, detail.level.brief, 2.55);
+    }
+    if (type === 'boss' && detail.phase === 1) showBanner('TARGET ACQUIRED', detail.enemy.name, '首领出现 · 留意攻击预警', 2.15);
+    if (type === 'boss' && detail.phase === 2) showBanner('OVERDRIVE', '首领进入过载', '攻击节奏加快', 1.55);
+    if (type === 'parry') showBanner('PERFECT GUARD', '精准弹反', '能量回充', .8);
+    if (type === 'ultimate') showBanner('OVERDRIVE', detail.ability.name, state.player.fighter.en, .9);
+    if (['clear', 'victory', 'defeat'].includes(type)) registerResult(state);
+  }
+
+  function registerResult(state) {
+    if (state.status !== 'defeat') {
+      profile.bestScore = Math.max(profile.bestScore, state.score);
+      profile.reachedStage = Math.max(profile.reachedStage, state.stage + 1);
+      if (state.status === 'clear') {
+        rememberCheckpoint(state.cycle, state.stage + 1, state.score);
+      } else {
+        profile.clearedCycle = Math.max(profile.clearedCycle, state.cycle);
+        if (state.cycle < cycles.length) rememberCheckpoint(state.cycle + 1, 0, state.score);
+        else delete profile.checkpoints[profile.selected];
+      }
+      saveProfile();
+    }
+    releaseInputs();
+    endingAt = performance.now() + 520;
+  }
+
+  function showResult(state) {
+    const complete = state.status === 'victory';
+    const lost = state.status === 'defeat';
+    const nextCycle = complete && state.cycle < cycles.length ? state.cycle + 1 : null;
+    const title = lost ? '行动中断' : complete ? (nextCycle ? '临渊城再次重启' : '轮回终止') : '街区突破';
+    let description = '靠近下一街区时会恢复部分生命与能量。';
+    let proceed = { label: '进入下一关', primary: true, run: () => {
+      closePanel();
+      stageEntry = { cycle: state.cycle, stage: state.stage + 1, score: state.score };
+      hudStage = null;
+      renderer.reset?.();
+      engine.advance();
+      ui.gameCanvas.focus({ preventScroll: true });
+    } };
+    if (lost) {
+      description = `从${state.level.name}的起点重新挑战。`;
+      proceed = { label: '重打本关', primary: true, run: () => begin(stageEntry.cycle, stageEntry.stage, stageEntry.score) };
+    } else if (nextCycle) {
+      description = `${cycleInfo(nextCycle).description} 新周目会保留行动积分。`;
+      proceed = { label: `进入${cycleLabel(nextCycle)}`, primary: true, run: () => begin(nextCycle, 0, state.score) };
+    } else if (complete) {
+      description = '黑潮主机停止轮回，天亮后临渊城终于迎来了一个全新的清晨。三周目全数完成。';
+      proceed = { label: '返回主菜单', primary: true, run: returnToTitle };
+    }
+    const stats = `<div class="result-grid"><div><strong>${formatScore(state.score)}</strong>行动积分</div><div><strong>${state.bestCombo || 0}</strong>最高连击</div></div>`;
+    const actions = [proceed];
+    if (lost || nextCycle || !complete) actions.push({ label: '主菜单', run: returnToTitle });
+    showPanel(lost ? 'SIGNAL LOST' : complete ? 'CYCLE CLEARED' : 'STAGE CLEARED', title, `<p>${description}</p>${stats}`, actions, returnToTitle);
+  }
+
+  function updateHud(state) {
+    const { player, boss, level } = state;
+    const stageKey = `${state.cycle}-${level.id}-${player.fighter.id}`;
+    if (hudStage !== stageKey) {
+      hudStage = stageKey;
+      ui.gameChapter.textContent = `${cycleLabel(state.cycle)} / ${ordinal(state.stage)}`;
+      ui.gameStage.textContent = level.name;
+      ui.hudName.textContent = player.fighter.name;
+      ui.hudIcon.style.setProperty('--fighter', player.fighter.color);
+      ui.hudIcon.innerHTML = icon(player.fighter.id);
+      ui.combatSkill.innerHTML = `<kbd>K</kbd> ${player.fighter.skill.name} · ${player.fighter.skill.cost} 能量`;
+      ui.combatUltimate.innerHTML = `<kbd>U</kbd> ${player.fighter.ultimate.name}`;
+    }
+    ui.hudHpText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+    ui.hudHp.style.transform = `scaleX(${Math.max(0, player.hp / player.maxHp)})`;
+    ui.hudEnergy.style.transform = `scaleX(${player.energy / player.maxEnergy})`;
+    ui.hudEnergy.parentElement.classList.toggle('is-full', player.energy >= player.maxEnergy);
+    ui.hudWave.textContent = `WAVE ${ordinal(state.wave)} / ${String(state.totalWaves).padStart(2, '0')}`;
+    ui.hudScore.textContent = String(Math.floor(state.score)).padStart(6, '0');
+    ui.hudBoss.hidden = !boss || boss.hp <= 0;
+    if (boss) {
+      ui.hudBossName.textContent = boss.name;
+      ui.hudBossPhase.textContent = boss.phase === 2 ? '过载' : '首领';
+      ui.hudBossHp.style.transform = `scaleX(${Math.max(0, boss.hp / boss.maxHp)})`;
+    }
+    ui.hudCombo.hidden = state.combo < 2;
+    ui.hudComboCount.textContent = state.combo;
+    const walking = state.status === 'playing' && state.nextX != null;
+    ui.battleHint.hidden = !walking || !ui.battleBanner.hidden;
+    ui.battleHint.textContent = '向右移动，继续突破';
+    ui.combatStatus.textContent = player.energy >= player.maxEnergy ? '能量全满 · 奥义可用' : `${level.location} · 能量 ${Math.floor(player.energy)}%`;
+  }
+
+  function releaseInputs() {
+    heldKeys.clear();
+    pressed.clear();
+    for (const { button } of touches.values()) button.classList.remove('is-held');
+    touches.clear();
+  }
+
+  function readInputs() {
+    const input = {};
+    for (const code of heldKeys) input[bindings[code]] = true;
+    for (const { action } of touches.values()) if (heldActions.has(action)) input[action] = true;
+    for (const action of pressed) input[action] = true;
+    pressed.clear();
+    return input;
+  }
+
+  function frame(now) {
+    const dt = Math.min(.06, (now - lastFrame) / 1000);
+    lastFrame = now;
+    if (mode === 'game') {
+      const state = engine.state;
+      if (!ui.panel.open) {
+        if (state.status === 'playing') {
+          accumulator += dt;
+          while (accumulator >= 1 / 60 && state.status === 'playing') {
+            engine.step(1 / 60, readInputs());
+            accumulator -= 1 / 60;
+          }
+          soundtrack(state);
+        }
+        if (bannerTimeout > 0) {
+          bannerTimeout -= dt;
+          if (bannerTimeout <= 0) ui.battleBanner.hidden = true;
+        }
+        if (endingAt && now >= endingAt) {
+          endingAt = 0;
+          showResult(state);
+        }
+      }
+      updateHud(state);
+      renderer.render(state, ui.panel.open ? 0 : dt, state.time);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function updateSoundButton() {
+    ui.soundButton.setAttribute('aria-pressed', String(profile.sound));
+    ui.soundButton.setAttribute('aria-label', profile.sound ? '关闭音效' : '开启音效');
+    ui.soundButton.querySelector('use').setAttribute('href', `#i-${profile.sound ? 'sound' : 'mute'}`);
+  }
+
+  function wakeAudio() {
+    if (!profile.sound) return;
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    try {
+      if (!audioContext) {
+        audioContext = new Audio();
+        master = audioContext.createGain();
+        master.gain.value = .27;
+        master.connect(audioContext.destination);
+      }
+      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+    } catch { /* Audio is optional. */ }
+  }
+
+  function tone(from, to, duration, volume, type = 'triangle', offset = 0) {
+    if (!profile.sound || audioContext?.state !== 'running') return;
+    const t = audioContext.currentTime + offset;
+    const oscillator = audioContext.createOscillator();
+    const envelope = audioContext.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(from, t);
+    oscillator.frequency.exponentialRampToValueAtTime(to, t + duration);
+    envelope.gain.setValueAtTime(.001, t);
+    envelope.gain.exponentialRampToValueAtTime(volume, t + .009);
+    envelope.gain.exponentialRampToValueAtTime(.001, t + duration);
+    oscillator.connect(envelope);
+    envelope.connect(master);
+    oscillator.start(t);
+    oscillator.stop(t + duration + .012);
+  }
+
+  function cue(event, detail = {}) {
+    switch (event) {
+      case 'select': tone(430, 670, .11, .17); break;
+      case 'start': tone(145, 350, .22, .3, 'triangle'); break;
+      case 'attack': tone(125 + detail.comboStep * 19, 70, .1, .14, 'sawtooth'); break;
+      case 'hit': tone(detail.heavy ? 150 : 105, 36, .12, .3, 'triangle'); break;
+      case 'damage': tone(130, 43, .22, .36, 'sawtooth'); break;
+      case 'dash': tone(325, 66, .19, .1, 'triangle'); break;
+      case 'guard': tone(310, 190, .09, .16, 'square'); break;
+      case 'parry': tone(855, 1200, .25, .18, 'triangle'); break;
+      case 'skill': tone(205, 610, .29, .18, 'square'); break;
+      case 'ultimate': tone(70, 37, .58, .38, 'sawtooth'); tone(185, 680, .46, .21, 'triangle', .06); break;
+      case 'boss': tone(76, 49, .5, .33, 'sawtooth'); break;
+      case 'clear':
+      case 'victory': [262, 330, 392, 523].forEach((note, i) => tone(note, note * 1.02, .34, .18, 'triangle', .10 * i)); break;
+      case 'defeat': tone(180, 37, .55, .4, 'triangle'); break;
+      default: break;
+    }
+  }
+
+  function soundtrack(state) {
+    if (!profile.sound || audioContext?.state !== 'running') return;
+    const now = audioContext.currentTime;
+    if (nextBeat < now - .1) nextBeat = now + .015;
+    if (nextBeat > now + .035) return;
+    const offset = Math.max(0, nextBeat - now);
+    const note = [55, 55, 65.4, 49, 55, 73.4, 65.4, 49][beat % 8] * (1 + state.stage * .049);
+    tone(note, note * .88, .19, .18, 'triangle', offset);
+    if (beat % 2 === 0) tone(132, 34, .15, .20, 'sine', offset);
+    if (beat % 4 === 1) tone(note * 6, note * 6.01, .27, .075, 'triangle', offset);
+    beat += 1;
+    nextBeat += state.boss?.hp > 0 ? .205 : .24;
+  }
+
+  ui.startButton.addEventListener('click', startSelected);
+  ui.newButton.addEventListener('click', () => showPanel('NEW RUN', '开始新的行动？', '<p>当前斗士将从第一周目的锈雨船坞出发。最佳行动积分会保留。</p>', [
+    { label: '重新出发', primary: true, run: () => begin(1, 0) },
+    { label: '返回', run: () => closePanel(true) },
+  ]));
+  ui.helpButton.addEventListener('click', showHelp);
+  ui.mapButton.addEventListener('click', showMap);
+  ui.homeButton.addEventListener('click', () => { if (mode === 'game') pause(); });
+  ui.pauseButton.addEventListener('click', pause);
+  ui.panelClose.addEventListener('click', () => closePanel(true));
+  ui.panel.addEventListener('cancel', (event) => { event.preventDefault(); closePanel(true); });
+  ui.soundButton.addEventListener('click', () => {
+    profile.sound = !profile.sound;
+    saveProfile();
+    updateSoundButton();
+    if (profile.sound) { wakeAudio(); cue('select'); }
+    else audioContext?.suspend().catch(() => {});
+  });
+  if (!document.fullscreenEnabled) ui.fullscreenButton.hidden = true;
+  ui.fullscreenButton.addEventListener('click', () => {
+    const toggle = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    toggle.catch(() => {});
+  });
+
+  window.addEventListener('keydown', (event) => {
+    if (ui.panel.open || event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (mode === 'title') {
+      if (event.code === 'Enter' && !event.target.closest?.('button')) { event.preventDefault(); startSelected(); }
+      return;
+    }
+    if (event.code === 'Escape') { event.preventDefault(); pause(); return; }
+    const action = bindings[event.code];
+    if (!action || engine.state.status !== 'playing') return;
+    if (event.code === 'Space' && event.target.closest?.('button')) return;
+    event.preventDefault();
+    if (heldActions.has(action)) {
+      if (!heldKeys.has(event.code) && action === 'guard') pressed.add(action);
+      heldKeys.add(event.code);
+    } else if (!event.repeat) pressed.add(action);
+  });
+  window.addEventListener('keyup', (event) => heldKeys.delete(event.code));
+  window.addEventListener('blur', releaseInputs);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+  for (const button of document.querySelectorAll('[data-input]')) {
+    const action = button.dataset.input;
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || mode !== 'game' || ui.panel.open || engine.state.status !== 'playing') return;
+      event.preventDefault();
+      button.setPointerCapture(event.pointerId);
+      button.classList.add('is-held');
+      touches.set(event.pointerId, { action, button });
+      pressed.add(action);
+    });
+    const release = (event) => {
+      touches.delete(event.pointerId);
+      if (![...touches.values()].some((touch) => touch.button === button)) button.classList.remove('is-held');
+    };
+    button.addEventListener('pointerup', release);
+    button.addEventListener('pointercancel', release);
+    button.addEventListener('lostpointercapture', release);
+    button.addEventListener('click', (event) => { if (event.detail === 0) pressed.add(action); });
+  }
+
+  buildRoster();
+  updateSoundButton();
+  requestAnimationFrame(frame);
+})();

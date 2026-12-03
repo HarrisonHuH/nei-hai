@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101019">
+  <meta name="description" content="《逆海》原创赛博朋克横版格斗。四名斗士深入临渊城，在黑潮轮回中追查重启真相。">
+  <title>逆海 · NEON REQUIEM</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23101019'/%3E%3Cpath d='M12 34h13l8-19 8 33 6-14h6' fill='none' stroke='%23ff5c54' stroke-width='5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg class="symbol-bank" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-logo" viewBox="0 0 32 32"><path d="M2 18h8l5-11 5 19 4-8h6M9 7l4-4m11 29 5-5"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 9l5 6m0-6-5 6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 10h1m4 0h1m4 0h1M6 14h1m3 0h7"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="m14 2-9 12h6l-1 8 9-12h-6z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="i-ninja" viewBox="0 0 48 48"><path d="m24 4 5 14 15-3-10 12 5 15-15-7-15 7 5-15L4 15l15 3zm0 14 6 6-6 6-6-6z"/></symbol>
+    <symbol id="i-pirate" viewBox="0 0 48 48"><circle cx="24" cy="9" r="5"/><path d="M24 14v27m-9-22h18M7 26l-3 7 8-1m29-6 3 7-8-1M7 29c1 8 7 13 17 14 10-1 16-6 17-14"/></symbol>
+    <symbol id="i-cowboy" viewBox="0 0 48 48"><path d="m12 25 4-13 8 4 8-4 4 13M4 23l8 5h24l8-5-3 9-8 4H15l-8-4zM20 23h8"/></symbol>
+    <symbol id="i-monk" viewBox="0 0 48 48"><path d="m24 4 19 11v18L24 44 5 33V15zm0 0v10m19 1-9 5m9 13-9-5M24 44V34M5 33l9-5M5 15l9 5m10-6 10 6v8l-10 6-10-6v-8z"/></symbol>
+  </svg>
+  <div class="app-shell">
+    <header class="topbar">
+      <button class="wordmark" id="homeButton" type="button" aria-label="返回主菜单"><span class="brand-icon"><svg><use href="#i-logo"/></svg></span><span><b>逆海</b><small>NEON REQUIEM</small></span></button>
+      <nav class="top-actions" aria-label="主菜单">
+        <button class="plain-btn" id="mapButton" type="button"><svg><use href="#i-map"/></svg><span>行动地图</span></button>
+        <span class="top-divider"></span>
+        <button class="plain-btn sound-button" id="soundButton" type="button" aria-pressed="true" aria-label="关闭音效"><svg><use href="#i-sound"/></svg><span>音效</span></button>
+      </nav>
+    </header>
+
+    <main>
+      <section id="titleScreen">
+        <div class="hero">
+          <div class="hero-art" aria-hidden="true"></div>
+          <div class="hero-grid" aria-hidden="true"></div>
+          <div class="hero-content">
+            <div class="eyebrow"><span></span> 原创赛博格斗街机</div>
+            <h1><span>NEON</span><span>REQUIEM<span class="title-period">.</span></span><span class="sr-only">逆海</span></h1>
+            <div class="hero-cn"><span></span> 逆 海 <span></span></div>
+            <p>黑潮每夜重启临渊城。沿着断轨、雨港与霓虹深巷，打到循环的尽头。</p>
+            <div class="hero-actions">
+              <button class="btn btn-primary" id="startButton" type="button"><svg><use href="#i-play"/></svg><span id="startLabel">开始行动</span><kbd>ENTER</kbd></button>
+              <button class="btn btn-secondary" id="helpButton" type="button"><svg><use href="#i-keys"/></svg>操作指南</button>
+              <button class="btn btn-secondary" id="newButton" type="button" hidden>新行动</button>
+            </div>
+          </div>
+          <div class="hero-foot"><span><i></i> 临渊城 · 锈雨船坞</span><span>01 <em>/</em> 05</span></div>
+        </div>
+
+        <section class="fighters" aria-labelledby="fighterHeading">
+          <div class="section-head"><div><span class="kicker">FIGHTER SELECT</span><h2 id="fighterHeading">选择斗士</h2></div><span id="fighterDetail" aria-live="polite"></span></div>
+          <div class="fighter-grid" id="fighterGrid" role="group" aria-label="可选斗士"></div>
+        </section>
+      </section>
+
+      <section id="gameScreen" hidden aria-label="游戏战场">
+        <div class="game-top"><div class="stage-heading"><span id="gameChapter"></span><strong id="gameStage"></strong></div><div class="game-actions">
+          <button class="plain-btn" id="pauseButton" type="button" title="暂停（Esc）"><svg><use href="#i-pause"/></svg><span>暂停</span></button>
+          <button class="plain-btn" id="fullscreenButton" type="button" aria-label="切换全屏" title="全屏"><svg><use href="#i-expand"/></svg></button>
+        </div></div>
+        <div class="arena" id="arena">
+          <canvas id="gameCanvas" width="1280" height="720" tabindex="-1" aria-label="横版格斗战场"></canvas>
+          <div class="arena-edge" aria-hidden="true"></div>
+          <div class="hud">
+            <div class="hud-player"><div class="hud-icon" id="hudIcon"></div><div class="hud-vitals"><div class="hud-line"><strong id="hudName"></strong><span id="hudHpText"></span></div><div class="life-track"><span id="hudHp"></span></div><div class="energy-track"><span id="hudEnergy"></span></div></div></div>
+            <div class="hud-score"><span id="hudWave"></span><strong id="hudScore">000000</strong><small>行动积分</small></div>
+            <div id="hudBoss" class="hud-boss" hidden><div class="hud-line"><strong id="hudBossName"></strong><span id="hudBossPhase"></span></div><div class="life-track"><span id="hudBossHp"></span></div></div>
+            <div class="combo" id="hudCombo" hidden><strong id="hudComboCount">0</strong> 连击</div>
+          </div>
+          <div class="battle-banner" id="battleBanner" hidden aria-live="polite"><small id="bannerLabel"></small><strong id="bannerTitle"></strong><span id="bannerText"></span></div>
+          <div class="battle-hint" id="battleHint" hidden></div>
+        </div>
+        <div class="combat-bar"><span id="combatStatus"></span><div><span><kbd>J</kbd> 连击</span><span id="combatSkill"></span><span id="combatUltimate"></span></div></div>
+        <div class="touch-controls" aria-label="触屏操作"><div class="touch-move"><button type="button" data-input="left" aria-label="左移">◀</button><button type="button" data-input="right" aria-label="右移">▶</button><button type="button" data-input="jump">跳</button></div><div class="touch-act"><button type="button" data-input="guard">防</button><button type="button" data-input="dash">闪</button><button type="button" data-input="skill">技</button><button type="button" data-input="ultimate">极</button><button type="button" data-input="attack" class="touch-attack">攻</button></div></div>
+      </section>
+    </main>
+
+    <footer class="controls-strip" aria-label="键盘快捷键"><span><kbd>A</kbd><kbd>D</kbd> 移动</span><span><kbd>SPACE</kbd> 跳跃</span><span><kbd>J</kbd> 攻击</span><span><kbd>K</kbd> 技能</span><span><kbd>L</kbd> 闪避</span><span><kbd>I</kbd> 格挡</span><span><kbd>U</kbd> 奥义</span><span class="footer-progress" id="footerProgress"></span></footer>
+  </div>
+
+  <dialog id="panel" aria-labelledby="panelTitle"><div class="panel-body"><button class="panel-close plain-btn" id="panelClose" aria-label="关闭" type="button"><svg><use href="#i-close"/></svg></button><span id="panelKicker" class="kicker"></span><h2 id="panelTitle"></h2><div id="panelContent"></div><div class="panel-actions" id="panelActions"></div></div></dialog>
+  <script src="content.js" defer></script>
+  <script src="engine.js" defer></script>
+  <script src="render.js" defer></script>
+  <script src="game.js" defer></script>
+</body>
+</html>
