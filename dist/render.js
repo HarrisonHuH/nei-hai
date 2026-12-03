@@ -113,25 +113,39 @@
       const district = DISTRICTS[state.stage] || DISTRICTS[0];
       const camera = state.camera || 0;
       const ground = state.ground || 585;
+      const bossArt = window.NeonBossArt;
       const shake = this.motion?.matches ? 0 : Math.min(state.shake || 0, 16);
       this.drawBackground(ctx, state, district, camera, ground);
 
       ctx.save();
       ctx.translate(-camera + Math.sin(this.time * 132) * shake * 0.5, Math.cos(this.time * 108) * shake * 0.32);
       this.drawStreet(ctx, district, camera, ground);
-      for (const hazard of state.hazards || []) this.drawHazard(ctx, hazard, ground);
+      for (const hazard of state.hazards || []) {
+        if (!bossArt?.hazard(ctx, hazard, ground)) this.drawHazard(ctx, hazard, ground);
+      }
       if (state.arena) this.drawArena(ctx, state.arena, district, ground);
       if (Number.isFinite(state.nextX)) this.drawBeacon(ctx, state.nextX, district, ground);
+      for (const pickup of state.pickups || []) this.drawPickup(ctx, pickup);
       const enemies = state.enemies || [];
-      for (const enemy of enemies) this.drawTelegraph(ctx, enemy, ground);
+      for (const enemy of enemies) {
+        if (!bossArt?.telegraph(ctx, enemy, ground, this.time)) this.drawTelegraph(ctx, enemy, ground);
+      }
       const actors = [state.player, ...enemies].sort((a, b) => a.y - b.y);
       for (const actor of actors) {
         if (actor.x > camera - 160 && actor.x < camera + VIEW_W + 160) {
-          this.drawCharacter(ctx, actor, actor === state.player, ground, state.stage);
+          if (actor.kind === "boss" && bossArt) {
+            bossArt.draw(ctx, actor, { ground, stage: state.stage, time: this.time });
+          } else {
+            this.drawCharacter(ctx, actor, actor === state.player, ground, state.stage);
+          }
         }
       }
-      for (const projectile of state.projectiles || []) this.drawProjectile(ctx, projectile);
-      for (const effect of state.effects || []) this.drawEffect(ctx, effect);
+      for (const projectile of state.projectiles || []) {
+        if (!bossArt?.projectile(ctx, projectile)) this.drawProjectile(ctx, projectile);
+      }
+      for (const effect of state.effects || []) {
+        if (!bossArt?.effect(ctx, effect, this.time)) this.drawEffect(ctx, effect);
+      }
       ctx.restore();
 
       this.drawAtmosphere(ctx, district, state.stage);
@@ -371,6 +385,36 @@
         line(ctx, px, y - 8, px + 9, y, district.neon, 2);
         line(ctx, px + 9, y, px, y + 8, district.neon, 2);
       }
+    }
+
+    drawPickup(ctx, pickup) {
+      if (pickup.kind !== "health") return;
+      const color = pickup.color || "#74ffc5";
+      const time = this.motion?.matches ? 0 : this.time;
+      const pulse = 0.68 + Math.sin(time * 4.3) * 0.32;
+      const y = pickup.y - 32 + Math.sin(time * 3.6) * 5;
+      ellipse(ctx, pickup.x, pickup.y + 1, 18, 4, "#081728cb");
+      ellipse(ctx, pickup.x, pickup.y + 1, 17, 4, color + "61");
+      ctx.save();
+      ctx.translate(pickup.x, y);
+      glow(ctx, 0, 2, 43, color, 0.23 + pulse * 0.31);
+      const glass = ctx.createLinearGradient(-11, 0, 11, 0);
+      glass.addColorStop(0, "#102c3c");
+      glass.addColorStop(0.26, "#387471");
+      glass.addColorStop(0.58, "#194552");
+      glass.addColorStop(1, "#0c1c32");
+      polygon(ctx, [[-6, -12], [-6, -17], [6, -17], [6, -12], [11, -6], [11, 10], [7, 14], [-7, 14], [-11, 10], [-11, -6]], glass, color, 1.6);
+      polygon(ctx, [[-8, -18], [-6, -22], [6, -22], [8, -18], [7, -15], [-7, -15]], "#1e2d43", "#e1fff5", 1.2);
+      polygon(ctx, [[-8, 3], [-3, 1], [2, 4], [8, 2], [8, 10], [5, 12], [-5, 12], [-8, 10]], color + "85");
+      line(ctx, -8, -6, -8, 5, "#e4fff0b4", 1.1);
+      line(ctx, 0, -8, 0, 5, "#e4fff0", 2.9);
+      line(ctx, -5.5, -1.5, 5.5, -1.5, "#e4fff0", 2.9);
+      line(ctx, -5, 15, 5, 15, color, 1.5);
+      for (let i = 0; i < (pickup.boss ? 5 : 3); i++) {
+        const a = time * 1.3 + i * 2.4;
+        ellipse(ctx, Math.cos(a) * 19, Math.sin(a) * 18, 1.2, 1.2, color);
+      }
+      ctx.restore();
     }
 
     drawHazard(ctx, hazard, ground) {

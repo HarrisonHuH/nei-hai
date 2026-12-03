@@ -27,7 +27,7 @@
       tagline: '末班车到站前，我收齐欠账。',
       bio: '废热铁路的最后一位护运员。磁轨左轮上刻着沿线每个被临渊城注销的站名。',
       color: '#ffc34c', secondary: '#ff7058',
-      stats: { hp: 106, speed: 295, damage: 12, range: 138 },
+      stats: { hp: 106, speed: 295, damage: 12, range: 238 },
       skill: { name: '跳轨弹', type: 'projectile', power: 34, range: 520, cost: 23, description: '向远处甩出一发高能磁轨弹。' },
       ultimate: { name: '无钟正午', type: 'projectile', power: 94, range: 760, description: '蓄满左轮弹巢，将贯穿弹射出街区。' },
       ratings: [3, 5, 3],
@@ -78,24 +78,24 @@
       color: '#8da3ff', secondary: '#faf0ff',
     },
     anchorBoss: {
-      name: '断锚总管', kind: 'boss', hp: 235, speed: 115, damage: 15, range: 117,
-      color: '#ff4d95', secondary: '#56f9ff', pattern: ['charge', 'sweep', 'burst'],
+      name: '断锚总管', epithet: '深渊锚兽', kind: 'boss', hp: 235, speed: 115, damage: 15, range: 117,
+      color: '#ff4d95', secondary: '#56f9ff', pattern: ['anchorSlam', 'chainSweep', 'charge'],
     },
     bellBoss: {
-      name: '哑钟枪客', kind: 'boss', hp: 258, speed: 129, damage: 16, range: 132,
-      color: '#ffb047', secondary: '#ff4c72', pattern: ['shot', 'charge', 'sweep', 'shot'],
+      name: '哑钟枪客', epithet: '烬轨节肢', kind: 'boss', hp: 258, speed: 129, damage: 16, range: 132,
+      color: '#ffb047', secondary: '#ff4c72', pattern: ['crossfire', 'highNoon', 'charge'],
     },
     mirrorBoss: {
-      name: '镜帘夫人', kind: 'boss', hp: 280, speed: 142, damage: 17, range: 124,
-      color: '#b08dff', secondary: '#52ffda', pattern: ['leap', 'shot', 'charge', 'burst'],
+      name: '镜帘夫人', epithet: '镜幕多眼体', kind: 'boss', hp: 280, speed: 142, damage: 17, range: 124,
+      color: '#b08dff', secondary: '#52ffda', pattern: ['mirrorStep', 'glassRain', 'leap'],
     },
     sifuBoss: {
-      name: '截律宗师', kind: 'boss', hp: 312, speed: 126, damage: 19, range: 143,
-      color: '#ff6387', secondary: '#ffd48a', pattern: ['sweep', 'charge', 'burst', 'leap'],
+      name: '截律宗师', epithet: '逆重力圣蛹', kind: 'boss', hp: 312, speed: 126, damage: 19, range: 143,
+      color: '#ff6387', secondary: '#ffd48a', pattern: ['gravityPalm', 'shockwave', 'sweep'],
     },
     tideBoss: {
-      name: '黑潮主机', kind: 'boss', hp: 360, speed: 148, damage: 21, range: 154,
-      color: '#8b9dff', secondary: '#fa4c7e', pattern: ['shot', 'burst', 'leap', 'sweep', 'charge'],
+      name: '黑潮主机', epithet: '黑潮奇点', kind: 'boss', hp: 360, speed: 148, damage: 21, range: 154,
+      color: '#8b9dff', secondary: '#fa4c7e', pattern: ['laserGrid', 'corePulse', 'burst', 'leap'],
     },
   };
 

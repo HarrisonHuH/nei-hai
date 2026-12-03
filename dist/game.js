@@ -61,9 +61,12 @@
   let accumulator = 0;
   let audioContext = null;
   let master = null;
+  let impactBuffer = null;
+  let lastImpactAt = -Infinity;
   let nextBeat = 0;
   let beat = 0;
   let hudStage = null;
+  let pickupNotice = null;
 
   function saveProfile() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch { /* Play in memory. */ }
@@ -137,7 +140,7 @@
       ['<kbd>L</kbd>', '无敌闪避'], ['<kbd>I</kbd>', '格挡 / 精准弹反'],
       ['<kbd>U</kbd>', `奥义 · ${fighter.ultimate.name}`], ['<kbd>ESC</kbd>', '暂停'],
     ];
-    showPanel('COMBAT MANUAL', '操作指南', `<p>向右突破封锁，打倒每个街区的守卫和首领。攻击命中与弹反会积累能量，能量充满后即可释放奥义。</p><div class="guide-grid">${keyboard.map(([key, label]) => `<div>${key} ${label}</div>`).join('')}</div><h3>${fighter.name} · ${fighter.role}</h3><p>${fighter.bio}</p><p>敌人出现预警时，闪避或在命中前按下格挡。精准格挡可把远程弹丸弹回去。手机可横屏游玩，触控按钮位于战场下方。</p>`, [
+    showPanel('COMBAT MANUAL', '操作指南', `<p>向右突破封锁，打倒每个街区的守卫和首领。攻击命中与弹反会积累能量，能量充满后即可释放奥义。每波结束后，走到血瓶旁可回复三分之一的最大生命。</p><div class="guide-grid">${keyboard.map(([key, label]) => `<div>${key} ${label}</div>`).join('')}</div><h3>${fighter.name} · ${fighter.role}</h3><p>${fighter.bio}</p><p>敌人出现预警时，闪避或在命中前按下格挡。精准格挡可把远程弹丸弹回去。手机可横屏游玩，触控按钮位于战场下方。</p>`, [
       { label: '明白了', primary: true, run: () => closePanel(true) },
     ]);
   }
@@ -222,12 +225,17 @@
     cue(type, detail);
     const state = engine.state;
     if (type === 'stage') {
+      pickupNotice = null;
       showBanner(`STAGE ${ordinal(detail.stage)} · ${cycleInfo(state.cycle).en}`, detail.level.name, detail.level.brief, 2.55);
     }
-    if (type === 'boss' && detail.phase === 1) showBanner('TARGET ACQUIRED', detail.enemy.name, '首领出现 · 留意攻击预警', 2.15);
+    if (type === 'boss' && detail.phase === 1) showBanner('TARGET ACQUIRED', detail.enemy.name, detail.enemy.config?.epithet || '首领出现 · 留意攻击预警', 2.15);
     if (type === 'boss' && detail.phase === 2) showBanner('OVERDRIVE', '首领进入过载', '攻击节奏加快', 1.55);
     if (type === 'parry') showBanner('PERFECT GUARD', '精准弹反', '能量回充', .8);
     if (type === 'ultimate') showBanner('OVERDRIVE', detail.ability.name, state.player.fighter.en, .9);
+    if (type === 'pickup' && detail.amount > 0) pickupNotice = {
+      text: `血瓶已拾取 · +${Number(detail.amount.toFixed(1))} 生命`,
+      until: state.time + 1.6,
+    };
     if (['clear', 'victory', 'defeat'].includes(type)) registerResult(state);
   }
 
@@ -300,14 +308,18 @@
     ui.hudBoss.hidden = !boss || boss.hp <= 0;
     if (boss) {
       ui.hudBossName.textContent = boss.name;
-      ui.hudBossPhase.textContent = boss.phase === 2 ? '过载' : '首领';
+      ui.hudBossPhase.textContent = boss.telegraph?.name || (boss.phase === 2 ? '过载' : '首领');
       ui.hudBossHp.style.transform = `scaleX(${Math.max(0, boss.hp / boss.maxHp)})`;
     }
     ui.hudCombo.hidden = state.combo < 2;
     ui.hudComboCount.textContent = state.combo;
     const walking = state.status === 'playing' && state.nextX != null;
-    ui.battleHint.hidden = !walking || !ui.battleBanner.hidden;
-    ui.battleHint.textContent = '向右移动，继续突破';
+    const canCollect = state.status === 'playing' && player.hp < player.maxHp && state.pickups?.length && !state.arena;
+    const notice = pickupNotice?.until > state.time ? pickupNotice.text : '';
+    const hint = notice || (canCollect ? '血瓶 · 靠近拾取，回复 1/3 最大生命' : walking ? '向右移动，继续突破' : '');
+    ui.battleHint.hidden = !hint || !ui.battleBanner.hidden;
+    ui.battleHint.classList.toggle('is-pickup', Boolean(notice || canCollect));
+    if (ui.battleHint.textContent !== hint) ui.battleHint.textContent = hint;
     ui.combatStatus.textContent = player.energy >= player.maxEnergy ? '能量全满 · 奥义可用' : `${level.location} · 能量 ${Math.floor(player.energy)}%`;
   }
 
@@ -371,7 +383,14 @@
         audioContext = new Audio();
         master = audioContext.createGain();
         master.gain.value = .27;
-        master.connect(audioContext.destination);
+        const compressor = audioContext.createDynamicsCompressor();
+        compressor.threshold.value = -17;
+        compressor.knee.value = 22;
+        compressor.ratio.value = 4;
+        compressor.attack.value = .003;
+        compressor.release.value = .12;
+        master.connect(compressor);
+        compressor.connect(audioContext.destination);
       }
       if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
     } catch { /* Audio is optional. */ }
@@ -394,12 +413,53 @@
     oscillator.stop(t + duration + .012);
   }
 
+  function impactNoise(frequency, duration, volume, resonance = .8) {
+    if (!impactBuffer) {
+      impactBuffer = audioContext.createBuffer(1, Math.ceil(audioContext.sampleRate * .22), audioContext.sampleRate);
+      const samples = impactBuffer.getChannelData(0);
+      for (let index = 0; index < samples.length; index += 1) samples[index] = Math.random() * 2 - 1;
+    }
+    const start = audioContext.currentTime;
+    const noise = audioContext.createBufferSource();
+    const filter = audioContext.createBiquadFilter();
+    const envelope = audioContext.createGain();
+    noise.buffer = impactBuffer;
+    filter.type = 'bandpass';
+    filter.Q.value = resonance;
+    filter.frequency.setValueAtTime(frequency, start);
+    filter.frequency.exponentialRampToValueAtTime(frequency * .52, start + duration);
+    envelope.gain.setValueAtTime(.001, start);
+    envelope.gain.exponentialRampToValueAtTime(volume, start + .004);
+    envelope.gain.exponentialRampToValueAtTime(.001, start + duration);
+    noise.connect(filter);
+    filter.connect(envelope);
+    envelope.connect(master);
+    noise.start(start, Math.random() * .035, duration);
+  }
+
+  function enemyImpact({ target, amount, blocked, heavy, ranged, attackKind }) {
+    if (!profile.sound || audioContext?.state !== 'running' || audioContext.currentTime - lastImpactAt < .032) return;
+    lastImpactAt = audioContext.currentTime;
+    if (blocked) {
+      impactNoise(3900, .08, .7, 2.4);
+      tone(1060, 705, .11, .23, 'triangle');
+      return;
+    }
+    const boss = target?.kind === 'boss';
+    const armored = target?.kind === 'guard' || target?.kind === 'heavy';
+    const shot = ranged || attackKind === 'projectile';
+    const accent = amount >= 25 || heavy;
+    impactNoise(shot ? 2550 : boss ? 870 : 1510, accent ? .125 : .077, accent ? .82 : .62, armored ? 1.7 : .75);
+    tone(shot ? 185 : boss ? 92 : 139, boss ? 34 : 52, accent ? .17 : .107, accent ? .66 : .48, 'triangle');
+    if (armored || accent) tone(armored ? 815 : 436, 155, .135, .24, 'triangle', .006);
+  }
+
   function cue(event, detail = {}) {
     switch (event) {
       case 'select': tone(430, 670, .11, .17); break;
       case 'start': tone(145, 350, .22, .3, 'triangle'); break;
       case 'attack': tone(125 + detail.comboStep * 19, 70, .1, .14, 'sawtooth'); break;
-      case 'hit': tone(detail.heavy ? 150 : 105, 36, .12, .3, 'triangle'); break;
+      case 'hit': enemyImpact(detail); break;
       case 'damage': tone(130, 43, .22, .36, 'sawtooth'); break;
       case 'dash': tone(325, 66, .19, .1, 'triangle'); break;
       case 'guard': tone(310, 190, .09, .16, 'square'); break;
@@ -407,6 +467,18 @@
       case 'skill': tone(205, 610, .29, .18, 'square'); break;
       case 'ultimate': tone(70, 37, .58, .38, 'sawtooth'); tone(185, 680, .46, .21, 'triangle', .06); break;
       case 'boss': tone(76, 49, .5, .33, 'sawtooth'); break;
+      case 'enemyAttack': {
+        if (detail.enemyKind !== 'boss' || !detail.telegraph?.name) break;
+        const voice = {
+          anchorBoss: [112, 39, .33, 'triangle'], bellBoss: [475, 142, .18, 'square'],
+          mirrorBoss: [570, 1020, .24, 'sine'], sifuBoss: [82, 161, .32, 'triangle'],
+          tideBoss: [230, 56, .34, 'sawtooth'],
+        }[detail.source.type];
+        if (voice) tone(voice[0], voice[1], voice[2], .20, voice[3]);
+        break;
+      }
+      case 'drop': tone(420, 610, .14, .16, 'triangle'); break;
+      case 'pickup': [465, 698, 932].forEach((note, i) => tone(note, note * 1.05, .2, .22, 'sine', i * .055)); break;
       case 'clear':
       case 'victory': [262, 330, 392, 523].forEach((note, i) => tone(note, note * 1.02, .34, .18, 'triangle', .10 * i)); break;
       case 'defeat': tone(180, 37, .55, .4, 'triangle'); break;

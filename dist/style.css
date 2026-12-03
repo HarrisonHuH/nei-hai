@@ -117,6 +117,7 @@ kbd { display: inline-block; background: #1a1826; min-width: 20px; padding: 3px 
 .battle-banner small { color: #ff9272; font: 700 .73rem var(--mono); letter-spacing: .22em; }
 .battle-banner > span { color: #e5d8ea; font-size: clamp(.67rem, 1.2vw, .93rem); }
 .battle-hint { position: absolute; bottom: 7%; left: 50%; transform: translateX(-50%); max-width: 90%; padding: 6px 13px; background: #120e24df; border: 1px solid #a16d92; color: #fff0e9; font-size: clamp(.63rem, 1.1vw, .85rem); text-align: center; pointer-events: none; }
+.battle-hint.is-pickup { border-color: #6be7b2; color: #bbffdd; background: #101d23ef; }
 .combat-bar { display: flex; min-height: 43px; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 15px; border: 1px solid #383242; border-top: 0; padding: 8px 13px; color: #d5cadb; background: #191525; font-size: .76rem; }
 .combat-bar > div { display: flex; gap: 10px 14px; flex-wrap: wrap; }
 .touch-controls { display: none; }

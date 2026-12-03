@@ -1,0 +1,577 @@
+(() => {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+  const VOID = '#070713';
+  const WHITE = '#fff0fa';
+  const HUES = [
+    ['#ff578e', '#63ebde', '#542044'],
+    ['#ffc375', '#fb6582', '#64304a'],
+    ['#c29bff', '#50f5e4', '#393461'],
+    ['#ff889e', '#ffcf8d', '#542745'],
+    ['#a4acff', '#f768ab', '#28234c'],
+  ];
+  const PATTERNS = {
+    anchorSlam: 'anchor', chainSweep: 'chain', crossfire: 'fan', highNoon: 'beam',
+    mirrorStep: 'mirror', glassRain: 'glass', gravityPalm: 'vortex', shockwave: 'wave',
+    laserGrid: 'grid', corePulse: 'pulse', charge: 'rush', leap: 'jump',
+    sweep: 'cleave', burst: 'implosion',
+  };
+
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  function poly(ctx, points, fill, stroke, weight = 1) {
+    ctx.beginPath();
+    ctx.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+    ctx.closePath();
+    paint(ctx, fill, stroke, weight);
+  }
+
+  function paint(ctx, fill, stroke, weight = 1) {
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = weight;
+      ctx.stroke();
+    }
+  }
+
+  function ellipse(ctx, x, y, rx, ry, fill, stroke, weight) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
+    paint(ctx, fill, stroke, weight);
+  }
+
+  function segment(ctx, x0, y0, x1, y1, color, weight = 1) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = weight;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+
+  function grad(ctx, y0, y1, light, dark = VOID) {
+    const gradient = ctx.createLinearGradient(0, y0, 0, y1);
+    gradient.addColorStop(0, light);
+    gradient.addColorStop(1, dark);
+    return gradient;
+  }
+
+  function light(ctx, x, y, radius, color, level = 0.5) {
+    if (radius <= 0) return;
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    gradient.addColorStop(0, color);
+    gradient.addColorStop(1, 'transparent');
+    ctx.save();
+    ctx.globalAlpha *= level;
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    ctx.restore();
+  }
+
+  function eye(ctx, x, y, width, height, color, pupil = 0) {
+    const iris = Math.max(height, 1);
+    ellipse(ctx, x, y, width, iris, '#210d2a', color, 1.4);
+    ellipse(ctx, x + pupil, y, Math.max(iris * 0.57, 0.6), iris * 0.82, color);
+    ellipse(ctx, x + pupil, y, Math.max(iris * 0.22, 0.35), iris * 0.64, VOID);
+    ellipse(ctx, x + pupil - iris * 0.2, y - iris * 0.3, Math.max(0.55, iris * 0.12), Math.max(0.55, iris * 0.13), WHITE);
+  }
+
+  function ritual(ctx, radius, phase, color, dots = 12) {
+    ctx.save();
+    ctx.rotate(phase);
+    ellipse(ctx, 0, 0, radius, radius, null, color + '95', 0.85);
+    ellipse(ctx, 0, 0, radius - 4, radius - 4, null, color + '4f', 0.75);
+    for (let i = 0; i < dots; i++) {
+      const angle = TAU * i / dots;
+      const x = Math.cos(angle);
+      const y = Math.sin(angle);
+      const outer = radius + (i % 3 === 0 ? 9 : 5);
+      segment(ctx, x * (radius - 4), y * (radius - 4), x * outer, y * outer, color, i % 3 === 0 ? 1.3 : 0.65);
+    }
+    ctx.restore();
+  }
+
+  function tentacle(ctx, x, y, reach, rise, bend, width, skin, rim, veins) {
+    const midX = x + reach * 0.54;
+    const midY = y + 42 + bend;
+    const endX = x + reach;
+    const endY = y + rise;
+    ctx.beginPath();
+    ctx.moveTo(x - width * 0.43, y);
+    ctx.bezierCurveTo(x - width * 0.28, y + 57, midX - width, midY + 35, endX, endY);
+    ctx.bezierCurveTo(endX - reach * 0.22, endY + 36, midX + width, midY - 3, x + width * 0.57, y - 6);
+    ctx.closePath();
+    paint(ctx, skin, rim, 1.8);
+    ctx.beginPath();
+    ctx.moveTo(x, y + 7);
+    ctx.bezierCurveTo(x + reach * 0.16, y + 38, midX, midY + 20, endX - reach * 0.11, endY + 13);
+    paint(ctx, null, veins + 'b3', 1.1);
+    for (let i = 0; i < 4; i++) {
+      const f = 0.13 + i * 0.12;
+      ellipse(ctx, x + reach * f * f, y + f * 77, width * (0.15 - i * 0.016), 2, VOID, veins + 'b0', 0.9);
+    }
+  }
+
+  function kraken(ctx, frame) {
+    const { time, peak, push, primary, secondary, shell, action, pattern } = frame;
+    const hood = grad(ctx, -182, -58, shell);
+    const flesh = grad(ctx, -140, -9, '#53243e', '#170e29');
+    for (let i = 0; i < 6; i++) {
+      const sway = Math.sin(time * 2.7 + i * 1.12) * 11;
+      const spread = i < 3 ? -1 : 1;
+      const length = 49 + (i % 3) * 17 + (spread > 0 ? push * 24 + peak * (pattern === 'chainSweep' ? 49 : 16) : 0);
+      const tighten = pattern === 'anchorSlam' && i === 5 ? peak * 82 : 0;
+      tentacle(ctx, (i - 2.5) * 17, -77 + (i % 3) * 2, spread * length, 51 + (i % 3) * 7 + sway - tighten, 6 + sway * 0.47, 20 - (i % 3) * 2, flesh, primary + 'aa', i % 2 ? secondary : primary);
+    }
+    ctx.beginPath();
+    ctx.moveTo(-66, -96);
+    ctx.bezierCurveTo(-72, -151, -35, -199, 2, -184);
+    ctx.bezierCurveTo(38, -188, 72, -156, 76, -102);
+    ctx.quadraticCurveTo(53, -70, 17, -63);
+    ctx.quadraticCurveTo(-20, -63, -66, -96);
+    ctx.closePath();
+    paint(ctx, hood, primary, 2.4);
+    ctx.beginPath();
+    ctx.moveTo(-54, -110);
+    ctx.bezierCurveTo(-44, -161, -6, -178, 14, -169);
+    ctx.bezierCurveTo(46, -164, 62, -135, 65, -106);
+    ctx.quadraticCurveTo(24, -127, -6, -108);
+    paint(ctx, null, secondary + 'bd', 1.6);
+    poly(ctx, [[-32, -174], [-13, -182], [16, -183], [9, -172], [3, -148], [-5, -135], [-4, -161]], '#130b25', primary + 'a1');
+    light(ctx, 13, -110, 79, primary, 0.12 + peak * 0.17);
+    for (let i = 0; i < 5; i++) {
+      const x = -42 + i * 23;
+      const y = -102 - (2 - Math.abs(i - 2)) * 7;
+      const blink = clamp(0.85 + Math.sin(time * 2.1 + i) * 0.4, 0.35, 1);
+      eye(ctx, x, y, i === 2 ? 17 : 11, (i === 2 ? 6.7 : 4.6) * blink + peak * 3, i % 2 ? secondary : primary, 1.5);
+    }
+    ctx.beginPath();
+    ctx.moveTo(-32, -86);
+    ctx.quadraticCurveTo(6, -63 + peak * 12, 43, -86);
+    ctx.quadraticCurveTo(8, -69, -32, -86);
+    paint(ctx, VOID, primary, 1.2);
+    for (let i = 0; i < 8; i++) {
+      const x = -23 + i * 7.8;
+      const y = -82 + (3.5 - Math.abs(i - 3.5)) * 1.2;
+      poly(ctx, [[x, y], [x + 4, y + 1], [x + 1, y + 6 + peak * 3]], '#c4adc2');
+    }
+    if (action === 'windup') {
+      const x = 45 + peak * 37;
+      const y = -28 - peak * 50;
+      light(ctx, x, y, 44, secondary, 0.48);
+      ellipse(ctx, x, y, 7 + peak * 6, 4 + peak * 4, '#18253b', secondary, 1.6);
+    }
+  }
+
+  function worm(ctx, frame) {
+    const { time, peak, push, primary, secondary, shell, pattern } = frame;
+    for (let i = 8; i >= 0; i--) {
+      const f = i / 8;
+      const x = 13 - i * (14 + push * 2.5);
+      const y = -70 + f * 37 + Math.sin(time * 4.2 - i * 0.72) * (3 + f * 10);
+      const size = 27 - f * 13;
+      const foot = x - 17 - f * 5;
+      poly(ctx, [[x - size * 0.42, y], [x - size - 8, y + 21], [foot - 9, -2], [foot + 4, -6], [x - 6, y + 15]], '#2a182b', primary + '9a', 1.2);
+      poly(ctx, [[x + 3, y - size], [x - size * 0.25, y - size - 13], [x - size - 3, y - size * 0.24], [x - size, y + 13], [x + 8, y + size * 0.85], [x + size, y + 3]], grad(ctx, y - size, y + size, shell), primary + 'b6', 1.65);
+      segment(ctx, x - 8, y - size + 4, x - size + 6, y + 7, secondary + 'aa', 1.6);
+      if (i % 2 === 0) eye(ctx, x - 3, y + 1, 6.6, 3.3, secondary, 0);
+    }
+    ctx.save();
+    ctx.translate(33 + push * 23, -86 - peak * 10 + Math.sin(time * 4) * 3);
+    ctx.rotate(-0.17 - peak * 0.13);
+    const rx = 43 + peak * 9;
+    const ry = 43 + peak * (pattern === 'highNoon' ? -14 : 12);
+    ellipse(ctx, 0, 0, rx + 8, ry + 7, grad(ctx, -55, 50, '#77434d'), primary, 2.75);
+    ellipse(ctx, 4, 0, rx - 7, ry - 8, '#0d0a15', secondary, 2);
+    ellipse(ctx, 7, 0, rx - 13, ry - 14, '#261026', primary + 'b6', 1.3);
+    light(ctx, 13, 1, 37, secondary, peak * 0.49 + 0.15);
+    for (let i = 0; i < 14; i++) {
+      const a = TAU * i / 14;
+      const vx = Math.cos(a);
+      const vy = Math.sin(a);
+      const len = i % 2 ? 14 : 21;
+      poly(ctx, [[4 + vx * (rx - 7) - vy * 4, vy * (ry - 8) + vx * 4], [4 + vx * (rx - 8) + vy * 4, vy * (ry - 8) - vx * 4], [8 + vx * (rx - 8 - len), vy * (ry - 8 - len)]], i % 3 ? '#efc4ad' : primary, '#87465b', 0.85);
+    }
+    const split = 18 + peak * 16;
+    poly(ctx, [[-30, -22], [-45, -42], [-21, -63], [22, -62], [53, -35 - peak * 13], [68, -split], [45, -35], [18, -45], [-16, -39]], '#3a243b', primary, 1.9);
+    poly(ctx, [[-21, 31], [11, 45], [34, 42], [59, split + 3], [48, 52], [16, 60], [-34, 44]], '#34213b', secondary, 1.5);
+    eye(ctx, -24, -42, 8, 4, secondary, 1);
+    eye(ctx, -11, -48, 6, 3, primary, 0);
+    ctx.restore();
+  }
+
+  function mirror(ctx, frame) {
+    const { time, peak, push, primary, secondary, shell, phase, pattern } = frame;
+    const y = -117 + Math.sin(time * 2.9) * 8;
+    ctx.save();
+    ctx.translate(0, y);
+    light(ctx, 0, 0, 140, secondary, 0.16 + peak * 0.14);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + Math.sin(time * 1.32) * 0.12 + (pattern === 'glassRain' ? peak * 0.8 : 0);
+      const lift = Math.sin(time * 2.6 + i) * 8;
+      ctx.save();
+      ctx.rotate(a);
+      ctx.translate(48 + lift + peak * 19, 0);
+      poly(ctx, [[-6, -12], [23, -31], [63 + (i % 2) * 11 + push * 27, -9], [45, 16], [16, 24], [-8, 9]], grad(ctx, -35, 20, '#3c3a69', '#171d3b'), primary, 1.55);
+      poly(ctx, [[-4, -10], [22, -29], [24, -9], [14, 13]], primary + '62');
+      poly(ctx, [[24, -8], [63 + (i % 2) * 11 + push * 27, -9], [44, 14], [17, 21]], '#304c66', secondary + '9a');
+      segment(ctx, 18, -2, 46, -6, WHITE + 'bf', 1.2);
+      if (i % 2 === 0) eye(ctx, 30, 1, 8, 4.3 + peak * 1.6, secondary, 0);
+      ctx.restore();
+    }
+    poly(ctx, [[-64, -5], [-42, -38], [-3, -49], [39, -42], [64, -1], [41, 37], [1, 47], [-38, 36]], grad(ctx, -47, 44, shell), secondary, 2.2);
+    poly(ctx, [[-64, -7], [-40, -37], [-2, -48], [37, -43], [7, -23], [-30, -18]], '#645886', primary, 1.1);
+    poly(ctx, [[-60, -1], [-40, -21], [2, -25], [42, -20], [62, 0], [31, 20], [4, 28], [-34, 20]], '#100d25', primary, 2.3);
+    light(ctx, 4, 2, 44, primary, 0.54);
+    eye(ctx, 4, 1, 42, 16 + peak * 7, secondary, 4 + push * 8);
+    segment(ctx, -35, 0, -21, -3, WHITE, 1.1);
+    segment(ctx, 26, -7, 41, -3, WHITE, 1.1);
+    if (phase > 1 || peak > 0.3) {
+      ritual(ctx, 67, -time * 0.9, primary, 12);
+    }
+    ctx.restore();
+  }
+
+  function cocoon(ctx, frame) {
+    const { time, peak, push, primary, secondary, phase, shell } = frame;
+    const y = -102 + Math.sin(time * 3.16) * 6;
+    const aperture = 17 + peak * 48 + push * 35;
+    ctx.save();
+    ctx.translate(0, y);
+    light(ctx, 0, -1, 155, primary, 0.17 + peak * 0.25);
+    ctx.save();
+    ctx.scale(1.3, 0.88);
+    ritual(ctx, 70, time * 0.24, secondary, 15);
+    if (phase > 1 || peak > 0.2) ritual(ctx, 80, -time * 0.56, primary, 12);
+    ctx.restore();
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.scale(side, 1);
+      const sway = Math.sin(time * 2.7 + side) * 10;
+      poly(ctx, [[6, -87], [28, -66], [51 + aperture, -42], [31 + aperture, -2], [71 + aperture * 0.43, 49 + sway], [38, 30], [22, 61], [17, 11]], grad(ctx, -80, 61, '#652f50', '#1a1030'), secondary + 'bc', 1.65);
+      poly(ctx, [[27, -64], [45 + aperture, -42], [31 + aperture, -13], [36, 10], [22, 24], [16, -10]], primary + '29', primary + '86', 1.15);
+      segment(ctx, 42, -37, 32 + aperture, -40, WHITE + 'ad', 1.15);
+      for (let i = 0; i < 3; i++) {
+        const x = 28 + i * (9 + aperture * 0.22);
+        const joint = 47 + i * 20 + aperture * 0.37;
+        const base = 90 - i * 7;
+        poly(ctx, [[x - 4, 16 + i * 5], [joint - 2, 39 + i * 4], [joint + 20, base + sway * 0.47], [joint + 9, base - 3], [joint - 9, 49 + i * 4]], '#342038', primary + '8a', 1.1);
+      }
+      ctx.restore();
+    }
+    poly(ctx, [[0, -108], [29, -77], [33, -47], [23, -13], [19, 28], [0, 71], [-21, 27], [-21, -14], [-32, -46], [-26, -80]], grad(ctx, -90, 60, shell), primary, 2.2);
+    poly(ctx, [[0, -107], [13, -74], [7, -47], [13, -18], [0, 6], [-12, -18], [-5, -53], [-13, -74]], '#211536', secondary + 'ad', 1.1);
+    for (let i = 0; i < 6; i++) {
+      const segmentY = 5 + i * 8;
+      ctx.beginPath();
+      ctx.moveTo(-17 + i * 2, segmentY - 7);
+      ctx.quadraticCurveTo(0, segmentY + 9, 17 - i * 2, segmentY - 7);
+      paint(ctx, null, secondary + 'a4', 1.1);
+    }
+    light(ctx, 0, -42, 47, secondary, 0.36 + peak * 0.17);
+    eye(ctx, 0, -42, 15 + 3 * peak, 8 + 2 * peak, secondary, 0);
+    segment(ctx, 0, -35, 0, -14, primary, 1.6);
+    ctx.restore();
+  }
+
+  function singularity(ctx, frame) {
+    const { time, peak, push, primary, secondary, shell, phase } = frame;
+    const y = -116 + Math.sin(time * 2.2) * 7;
+    const outside = 73 + peak * 10;
+    const flare = phase > 1 ? 24 : 0;
+    ctx.save();
+    ctx.translate(0, y);
+    light(ctx, 0, 1, 153, primary, 0.24 + peak * 0.2);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + time * (phase > 1 ? 0.21 : 0.12);
+      const size = outside + (i % 2 ? 22 : 36) + push * 22 + flare + Math.sin(time * 2.5 + i * 2) * 10;
+      ctx.save();
+      ctx.rotate(a);
+      poly(ctx, [[25, -15], [62, -27], [size, 10], [68, 4], [size - 17, 27], [54, 22], [26, 26]], grad(ctx, -29, 28, shell), i % 2 ? primary : secondary, 1.6);
+      poly(ctx, [[59, -21], [size, 10], [64, 1], [44, -7]], primary + '6e');
+      poly(ctx, [[54, 12], [size - 17, 27], [56, 22], [34, 16]], secondary + '40');
+      segment(ctx, 55, -10, size - 7, 7, WHITE + '92', 1.05);
+      ctx.restore();
+    }
+    ritual(ctx, outside + 12, -time * 0.32, secondary, 24);
+    ritual(ctx, outside - 5, time * 0.63, primary, 18);
+    ellipse(ctx, 0, 0, 56, 56, grad(ctx, -55, 55, '#3e2c64', '#110e2c'), '#8d8add', 2.2);
+    ellipse(ctx, 0, 0, 44, 44, '#070612', secondary, 2.25);
+    ellipse(ctx, 0, 0, 38, 38, '#050611', primary + 'a1', 1.1);
+    const lens = 5 + peak * 13 + push * 4;
+    ctx.save();
+    ctx.rotate(time * 0.11);
+    ctx.beginPath();
+    ctx.moveTo(-46, 0);
+    ctx.bezierCurveTo(-25, -lens, 24, -lens, 46, 0);
+    ctx.bezierCurveTo(24, lens, -25, lens, -46, 0);
+    ctx.closePath();
+    paint(ctx, '#1c1635', secondary, 1.9);
+    ellipse(ctx, 0, 0, 5 + peak * 4, 4 + peak * 5, primary, WHITE, 1.1);
+    segment(ctx, -48, 0, -16, 0, WHITE + 'aa', 1.2);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  const silhouettes = [kraken, worm, mirror, cocoon, singularity];
+
+  function draw(ctx, enemy, { ground, stage, time }) {
+    const [primary, secondary, shell] = HUES[stage] || HUES[0];
+    const elapsed = 1 - clamp(enemy.actionTime / (enemy.actionDuration || 1), 0, 1);
+    const peak = enemy.action === 'windup' ? elapsed : 0;
+    const attack = ['shoot', 'attack'].includes(enemy.action);
+    const push = attack ? Math.sin(Math.max(elapsed, 0.06) * Math.PI) : 0;
+    const fallen = enemy.hp <= 0;
+    const facing = enemy.facing || 1;
+    ctx.save();
+    ctx.globalAlpha *= fallen ? (1 - elapsed) * 0.87 : 1;
+    const gap = Math.max(0, ground - enemy.y);
+    ellipse(ctx, enemy.x, ground + 3, Math.max(28, 81 - gap * 0.27), 8, '#050414b2');
+    light(ctx, enemy.x, ground, 57, primary, 0.2 + peak * 0.16);
+    ctx.translate(enemy.x, enemy.y);
+    ctx.scale(facing, 1);
+    if (fallen) {
+      ctx.translate(0, elapsed * 26);
+      ctx.rotate(-elapsed * 0.72);
+      ctx.scale(1 - elapsed * 0.25, 1 - elapsed * 0.39);
+    } else if (enemy.hitFlash > 0) {
+      ctx.translate(Math.sin(time * 64) * 3, 0);
+      light(ctx, 0, -91, 102, WHITE, Math.min(enemy.hitFlash * 2, 0.31));
+    }
+    const pattern = enemy.telegraph?.kind || enemy.attackKind;
+    const frame = { time, phase: enemy.phase, action: enemy.action, pattern, peak, push, primary, secondary, shell };
+    (silhouettes[stage] || silhouettes[0])(ctx, frame);
+    ctx.restore();
+  }
+
+  function column(ctx, x, ground, half, color, progress, pattern) {
+    const h = pattern === 'grid' ? 238 : 185;
+    const fill = ctx.createLinearGradient(0, ground - h, 0, ground + 10);
+    fill.addColorStop(0, 'transparent');
+    fill.addColorStop(1, color + '83');
+    const left = x - half;
+    const right = x + half;
+    poly(ctx, [[left, ground - h], [right, ground - h], [right, ground + 9], [left, ground + 9]], fill);
+    segment(ctx, left, ground - h * 0.72, left, ground + 5, color + 'a0', 1.1);
+    segment(ctx, right, ground - h * 0.72, right, ground + 5, color + 'a0', 1.1);
+    segment(ctx, left, ground + 10, left + half * 2 * progress, ground + 10, color, 2.5);
+    poly(ctx, [[x - 9, ground - h + 7], [x, ground - h + 21], [x + 9, ground - h + 7], [x, ground - h + 25]], color, color, 1);
+    ellipse(ctx, x, ground + 1, half, 7, null, color, 1.25);
+  }
+
+  function groundTarget(ctx, x, ground, half, color, progress, pattern, time) {
+    const underline = ctx.createLinearGradient(0, ground - 26, 0, ground + 12);
+    underline.addColorStop(0, 'transparent');
+    underline.addColorStop(1, color + '65');
+    const left = x - half;
+    const right = x + half;
+    poly(ctx, [[left + 10, ground - 23], [right - 10, ground - 23], [right, ground + 11], [left, ground + 11]], underline, color + '9a', 1);
+    ellipse(ctx, x, ground - 3, Math.max(4, half - 10), 12, null, color, 1);
+    segment(ctx, left, ground + 14, left + half * 2 * progress, ground + 14, color, 2.75);
+    if (pattern === 'vortex') {
+      ctx.save();
+      ctx.translate(x, ground - 9);
+      ctx.scale(1, 0.34);
+      ritual(ctx, Math.max(14, half - 9), time * -1.1, color, 15);
+      ctx.restore();
+    } else {
+      poly(ctx, [[x - 10, ground - 42], [x, ground - 29], [x + 10, ground - 42], [x, ground - 25]], color);
+    }
+  }
+
+  function ray(ctx, x, y, range, angle, color, progress, width = 1.7) {
+    const px = x + Math.cos(angle) * range;
+    const py = y + Math.sin(angle) * range;
+    ctx.save();
+    ctx.globalAlpha *= 0.39 + progress * 0.47;
+    ctx.setLineDash([14, 8]);
+    segment(ctx, x, y, px, py, color, width);
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  function telegraph(ctx, enemy, ground, time) {
+    const tell = enemy.telegraph;
+    const pattern = PATTERNS[tell?.kind];
+    if (!pattern || enemy.kind !== 'boss' || enemy.action !== 'windup') return false;
+    const progress = 1 - clamp(enemy.actionTime / (tell.duration || 1), 0, 1);
+    const facing = tell.facing || enemy.facing || 1;
+    const color = tell.color || enemy.color || '#ff6799';
+    const x = Number.isFinite(tell.x) ? tell.x : enemy.x;
+    const half = tell.width || 52;
+    const targets = tell.targets?.length > 0 ? tell.targets : [x];
+    const range = tell.range || 460;
+    const direction = facing === 1 ? 0 : Math.PI;
+    ctx.save();
+    if (pattern === 'glass' || pattern === 'grid') {
+      for (const target of targets) column(ctx, target, ground, half, color, progress, pattern);
+    } else if (pattern === 'cleave' || pattern === 'implosion') {
+      const targetX = pattern === 'cleave' ? enemy.x + facing * range * 0.42 : enemy.x;
+      groundTarget(ctx, targetX, ground, pattern === 'cleave' ? range * 0.57 : range, color, progress, 'vortex', time);
+    } else if (pattern === 'rush' || pattern === 'jump') {
+      const distance = range * 0.76;
+      groundTarget(ctx, enemy.x + distance * facing * 0.5, ground, distance * 0.5 + 16, color, progress, pattern, time);
+      if (pattern === 'jump') {
+        ctx.beginPath();
+        ctx.moveTo(enemy.x, ground - 20);
+        ctx.quadraticCurveTo(enemy.x + distance * facing * 0.45, ground - 188, enemy.x + distance * facing, ground - 29);
+        ctx.setLineDash([9, 6]);
+        paint(ctx, null, color + 'c2', 1.6);
+        ctx.setLineDash([]);
+      }
+    } else if (pattern === 'anchor' || pattern === 'vortex' || pattern === 'mirror') {
+      groundTarget(ctx, x, ground, half, color, progress, pattern, time);
+      if (pattern === 'mirror') {
+        const dy = -49 - Math.sin(time * 8) * 5;
+        ctx.translate(x, ground + dy);
+        poly(ctx, [[0, -25], [16, 0], [0, 25], [-16, 0]], color + '35', color, 1.55);
+        poly(ctx, [[0, -17], [9, 0], [0, 17], [-9, 0]], null, WHITE + 'c0', 1);
+        ctx.translate(-x, -ground - dy);
+      }
+    } else if (pattern === 'fan' || pattern === 'beam') {
+      const y = ground - (pattern === 'fan' ? 50 : 48);
+      light(ctx, enemy.x + facing * 28, y, 43, color, 0.35 + progress * 0.47);
+      if (pattern === 'fan') {
+        for (const slope of [-175 / 535, 0, 115 / 550]) {
+          ray(ctx, enemy.x + facing * 35, y, range, Math.atan2(slope, facing), color, progress);
+        }
+      } else {
+        ray(ctx, enemy.x + facing * 35, y, range, direction, color, progress, 3.1);
+      }
+    } else if (pattern === 'pulse') {
+      for (const height of [117, 23]) {
+        ray(ctx, enemy.x + facing * 35, ground - height, range, direction, color, progress, 2.15);
+      }
+    } else {
+      const y = ground - (pattern === 'chain' ? 20 : 21);
+      ray(ctx, enemy.x + facing * 35, y, range, direction, color, progress, 2.7);
+      if (pattern === 'wave') ray(ctx, enemy.x - facing * 35, y, range, direction + Math.PI, color, progress, 2.7);
+    }
+    const marker = enemy.y - (pattern === 'vortex' || pattern === 'wave' ? 229 : 217);
+    light(ctx, enemy.x, marker, 28, color, 0.26 + progress * 0.36);
+    poly(ctx, [[enemy.x, marker - 13], [enemy.x + 10, marker], [enemy.x, marker + 13], [enemy.x - 10, marker]], '#321a38', color, 1.3);
+    segment(ctx, enemy.x, marker - 5, enemy.x, marker + 2, WHITE, 1.8);
+    ellipse(ctx, enemy.x, marker + 5, 1.25, 1.25, WHITE);
+    ctx.restore();
+    return true;
+  }
+
+  function energyColumn(ctx, x, y, half, opacity, color, time, pattern) {
+    const h = pattern === 'grid' ? 620 : 345;
+    const width = Math.max(5, half * (0.68 + opacity * 0.32));
+    const paint = ctx.createLinearGradient(x - width, 0, x + width, 0);
+    paint.addColorStop(0, 'transparent');
+    paint.addColorStop(0.28, color + '80');
+    paint.addColorStop(0.5, WHITE);
+    paint.addColorStop(0.72, color + '80');
+    paint.addColorStop(1, 'transparent');
+    ctx.save();
+    ctx.globalAlpha *= opacity * 0.88;
+    poly(ctx, [[x - width * 0.91, y - h], [x + width, y - h], [x + width * 0.74, y + 12], [x - width * 0.77, y + 12]], paint);
+    ellipse(ctx, x, y + 8, width, 11, color + '79', WHITE, 1.4);
+    light(ctx, x, y - 23, width * 2, color, 0.57);
+    for (let i = 0; i < 7; i++) {
+      const jitter = Math.sin(i + time * 17) * width * 0.64;
+      const tip = y - 19 - ((i * 89 + time * 382) % h);
+      const diamond = pattern === 'grid' ? 7 : 12;
+      poly(ctx, [[x + jitter, tip - diamond], [x + jitter + 3.2, tip + diamond], [x + jitter, tip + diamond * 1.4], [x + jitter - 3.2, tip + diamond]], i % 2 ? WHITE : color);
+    }
+    ctx.restore();
+  }
+
+  function hazard(ctx, area, ground) {
+    if (area.kind !== 'laserGrid') return false;
+    const life = clamp(area.life / (area.maxLife || 1), 0, 1);
+    const color = area.color || '#ff6db0';
+    ctx.save();
+    if (!area.active) {
+      column(ctx, area.x, area.y || ground, area.width || area.range || 40, color, 1 - life, 'grid');
+    }
+    ctx.restore();
+    return true;
+  }
+
+  function effect(ctx, fx, time) {
+    const pattern = PATTERNS[fx.pattern];
+    if (!pattern) return false;
+    const life = clamp(fx.life / (fx.maxLife || 1), 0, 1);
+    const color = fx.color || '#ff6da4';
+    const radius = (fx.size || 55) * (0.27 + (1 - life) * 0.64);
+    if (pattern === 'glass' || pattern === 'grid') {
+      energyColumn(ctx, fx.x, fx.y, fx.width || 38, life, color, time, pattern);
+      return true;
+    }
+    ctx.save();
+    ctx.translate(fx.x, fx.y);
+    ctx.scale(fx.facing || 1, 1);
+    ctx.globalAlpha *= life;
+    if (pattern === 'vortex' || pattern === 'implosion') {
+      light(ctx, 0, 0, radius * 1.16, color, 0.59);
+      ctx.scale(1, 0.61);
+      ritual(ctx, Math.max(8, radius), time * 1.7, color, 18);
+      ritual(ctx, Math.max(8, radius * 0.76), time * -1.3, WHITE, 18);
+    } else if (pattern === 'rush' || pattern === 'jump' || pattern === 'cleave') {
+      light(ctx, 0, 0, radius, color, 0.42);
+      if (pattern === 'jump') ctx.rotate(-0.48);
+      const taper = pattern === 'cleave' ? 0.35 : 0.06;
+      ctx.beginPath();
+      ctx.moveTo(-radius * 0.8, radius * 0.23);
+      ctx.quadraticCurveTo(0, -radius * 0.6, radius * 1.12, radius * taper);
+      ctx.quadraticCurveTo(0, -radius * 0.31, -radius * 0.8, radius * 0.23);
+      paint(ctx, color + '8c', color, 1.4);
+      segment(ctx, -radius, radius * 0.4, radius * 0.76, radius * (taper - 0.18), WHITE, 1.3);
+    } else if (pattern === 'mirror') {
+      for (let i = 0; i < 6; i++) {
+        const px = (i - 2.5) * radius * 0.21;
+        const py = Math.sin(i * 3) * radius * 0.55;
+        poly(ctx, [[px - radius * 0.1, py + 21], [px + 11, py - 24], [px + radius * 0.13, py + 4]], color + '5e', i % 2 ? color : WHITE, 1.5);
+      }
+      segment(ctx, -radius, 0, radius, -12, WHITE, 4 * life + 1);
+    } else if (pattern === 'anchor') {
+      light(ctx, 0, 10, radius, color, 0.68);
+      ellipse(ctx, 0, 18, radius, radius * 0.21, null, color, 3.7 * life + 1);
+      for (let i = 0; i < 5; i++) {
+        const spike = (i - 2) * radius * 0.29;
+        const height = radius * (0.86 - Math.abs(i - 2) * 0.17);
+        poly(ctx, [[spike - 11, 11], [spike - 6, -height * 0.62], [spike + 12, -height], [spike + 3, -height * 0.24], [spike + 12, 6]], color + '92', i % 2 ? color : WHITE, 1.3);
+      }
+    } else {
+      light(ctx, 0, 0, radius * 1.2, color, 0.47);
+      ellipse(ctx, 0, 0, radius, radius * (pattern === 'pulse' ? 0.79 : 0.36), null, color, life * 4 + 1);
+      ellipse(ctx, 0, 0, Math.max(2, radius * 0.75), Math.max(2, radius * 0.25), null, WHITE, life * 2 + 1);
+    }
+    ctx.restore();
+    return true;
+  }
+
+  function projectile(ctx, shot) {
+    const pattern = PATTERNS[shot.pattern];
+    if (!pattern) return false;
+    const color = shot.color || '#ffb776';
+    const radius = shot.radius || 8;
+    ctx.save();
+    ctx.translate(shot.x, shot.y);
+    ctx.rotate(Math.atan2(shot.vy || 0, shot.vx || 1));
+    light(ctx, 0, 0, radius * 3.2, color, 0.58);
+    if (pattern === 'chain' || pattern === 'wave') {
+      poly(ctx, [[-radius * 2.8, radius * 0.55], [-radius * 0.2, -radius], [radius * 0.65, -radius * 0.7], [radius, radius * 0.39], [-radius * 0.73, radius * 0.7]], color + '81', color, 1.5);
+      ellipse(ctx, 0, 0, radius * 0.69, radius * 0.41, color + '68', WHITE, 1.7);
+      segment(ctx, -radius * 2.4, radius * 0.55, radius * 0.8, radius * 0.36, WHITE, 1.15);
+    } else {
+      const tail = pattern === 'beam' ? 13 : 4.5;
+      poly(ctx, [[-radius * tail, 0], [-radius * 0.1, -radius], [radius * 1.26, 0], [-radius * 0.1, radius]], color + '96', color, 1.2);
+      segment(ctx, -radius * (tail - 1), 0, radius * 0.72, 0, WHITE, 2.15);
+      if (pattern === 'pulse') ellipse(ctx, 0, 0, radius * 0.6, radius * 0.6, VOID, WHITE, 1.1);
+    }
+    ctx.restore();
+    return true;
+  }
+
+  window.NeonBossArt = { draw, telegraph, hazard, effect, projectile };
+})();

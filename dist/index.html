@@ -76,7 +76,7 @@
             <div class="combo" id="hudCombo" hidden><strong id="hudComboCount">0</strong> 连击</div>
           </div>
           <div class="battle-banner" id="battleBanner" hidden aria-live="polite"><small id="bannerLabel"></small><strong id="bannerTitle"></strong><span id="bannerText"></span></div>
-          <div class="battle-hint" id="battleHint" hidden></div>
+          <div class="battle-hint" id="battleHint" hidden aria-live="polite"></div>
         </div>
         <div class="combat-bar"><span id="combatStatus"></span><div><span><kbd>J</kbd> 连击</span><span id="combatSkill"></span><span id="combatUltimate"></span></div></div>
         <div class="touch-controls" aria-label="触屏操作"><div class="touch-move"><button type="button" data-input="left" aria-label="左移">◀</button><button type="button" data-input="right" aria-label="右移">▶</button><button type="button" data-input="jump">跳</button></div><div class="touch-act"><button type="button" data-input="guard">防</button><button type="button" data-input="dash">闪</button><button type="button" data-input="skill">技</button><button type="button" data-input="ultimate">极</button><button type="button" data-input="attack" class="touch-attack">攻</button></div></div>
@@ -89,6 +89,7 @@
   <dialog id="panel" aria-labelledby="panelTitle"><div class="panel-body"><button class="panel-close plain-btn" id="panelClose" aria-label="关闭" type="button"><svg><use href="#i-close"/></svg></button><span id="panelKicker" class="kicker"></span><h2 id="panelTitle"></h2><div id="panelContent"></div><div class="panel-actions" id="panelActions"></div></div></dialog>
   <script src="content.js" defer></script>
   <script src="engine.js" defer></script>
+  <script src="boss-art.js" defer></script>
   <script src="render.js" defer></script>
   <script src="game.js" defer></script>
 </body>
