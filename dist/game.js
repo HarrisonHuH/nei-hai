@@ -5,6 +5,7 @@
   const $ = (id) => document.getElementById(id);
   const ui = Object.fromEntries([
     'titleScreen', 'gameScreen', 'gameCanvas', 'arena', 'fighterGrid', 'fighterDetail', 'startLabel', 'startButton',
+    'heroProgress', 'heroLocation', 'rushConsole', 'rushButton', 'rushButtonText', 'rushRecord', 'routeButton', 'routeSteps', 'routePosition', 'routeCount',
     'newButton', 'resetButton', 'mapButton', 'rosterButton', 'helpButton', 'homeButton', 'soundButton', 'pauseButton', 'fullscreenButton',
     'footerProgress', 'gameChapter', 'gameStage', 'hudIcon', 'hudName', 'hudHpText', 'hudHp', 'hudEnergy', 'hudWave',
     'hudScore', 'hudBoss', 'hudBossName', 'hudBossPhase', 'hudBossHp', 'hudBossHpText', 'hudReady', 'hudCombo', 'hudComboCount', 'battleBanner',
@@ -18,7 +19,7 @@
   const STAGE_BASS = [55, 55, 65.4, 49, 55, 73.4, 65.4, 49];
   const BOSS_BASS = [49, 49, 58.27, 49, 49, 65.41, 58.27, 43.65, 49, 49, 73.42, 65.41, 58.27, 58.27, 51.91, 43.65];
   const BOSS_ARP = [0, 7, 12, 15, 12, 7, 10, 7];
-  const BOSS_TRANSPOSE = [0, 2, -2, 3, -1];
+  const BOSS_TRANSPOSE = [0, 2, -2, 3, -1, -4, 5, -5, 1, -3];
   const ordinal = (index) => String(index + 1).padStart(2, '0');
   const icon = (name) => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const valueInRange = (value, max) => Math.min(max, Math.max(0, Math.floor(Number(value) || 0)));
@@ -28,7 +29,7 @@
   const formatScore = (score) => Math.floor(score).toLocaleString('zh-CN');
 
   function initialProfile() {
-    return { selected: fighters[0].id, sound: true, bestScore: 0, clearedCycle: 0, reachedStage: 0, checkpoints: {} };
+    return { selected: fighters[0].id, sound: true, bestScore: 0, clearedCycle: 0, reachedStage: 0, tenStageCleared: false, rushBest: 0, checkpoints: {} };
   }
 
   function readProfile() {
@@ -50,6 +51,8 @@
       bestScore: valueInRange(stored.bestScore, 1e9),
       clearedCycle: valueInRange(stored.clearedCycle, cycles.length),
       reachedStage: valueInRange(stored.reachedStage, levels.length),
+      tenStageCleared: stored.tenStageCleared === true,
+      rushBest: valueInRange(stored.rushBest, levels.length),
       checkpoints,
     };
   }
@@ -93,6 +96,25 @@
     const checkpoint = profile.checkpoints[selected.id];
     ui.startLabel.textContent = checkpoint ? '继续行动' : '开始行动';
     ui.newButton.hidden = !checkpoint;
+    const stage = checkpoint?.stage ?? 0;
+    const cycle = checkpoint?.cycle ?? 1;
+    ui.heroProgress.textContent = `${cycleLabel(cycle)} · ${levels.length} 个战区`;
+    ui.heroLocation.textContent = levels[stage].name;
+    ui.routePosition.textContent = levels[stage].name;
+    ui.routeCount.textContent = `${ordinal(stage)} / ${levels.length}`;
+    ui.routeSteps.replaceChildren(...levels.map((level, index) => {
+      const node = document.createElement('li');
+      node.className = `route-step${index < stage ? ' is-done' : ''}`;
+      if (index === stage) node.setAttribute('aria-current', 'step');
+      node.title = level.name;
+      node.setAttribute('aria-label', `第 ${index + 1} 关 · ${level.name}`);
+      node.textContent = ordinal(index);
+      return node;
+    }));
+    ui.rushConsole.classList.toggle('is-open', profile.tenStageCleared);
+    ui.rushButton.querySelector('use').setAttribute('href', profile.tenStageCleared ? '#i-play' : '#i-lock');
+    ui.rushButtonText.textContent = profile.tenStageCleared ? '开始连战' : '查看解锁条件';
+    ui.rushRecord.textContent = profile.tenStageCleared ? `连战最佳 ${profile.rushBest} / ${levels.length}` : '通关首周目后解锁';
     ui.fighterDetail.textContent = `${selected.tagline} · ${selected.skill.name} / ${selected.ultimate.name}`;
     for (const card of ui.fighterGrid.children) card.setAttribute('aria-pressed', String(card.dataset.fighter === selected.id));
     ui.footerProgress.textContent = profile.bestScore ? `最佳行动 ${formatScore(profile.bestScore)} PTS` : '';
@@ -213,6 +235,23 @@
     ]);
   }
 
+  function showBossRush() {
+    if (!profile.tenStageCleared) {
+      showPanel('BOSS RELAY', '首领连战尚未解锁', '<p>打通十关战役的首周目后，即可挑战首领连战。</p>', [
+        { label: '返回', primary: true, run: () => closePanel(true) },
+      ], () => ui.rushButton.focus());
+      return;
+    }
+    showPanel('BOSS RELAY', '首领连战', '<p>按战役顺序挑战十名首领，采用首周目难度。每场胜利后可拾取血瓶，剩余生命带入下一战。败北后从第一战重新开始。</p>', [
+      { label: '进入连战', primary: true, run: startBossRush },
+      { label: '返回', run: () => closePanel(true) },
+    ], () => ui.rushButton.focus());
+  }
+
+  function startBossRush() {
+    if (profile.tenStageCleared) begin(1, 0, 0, undefined, true);
+  }
+
   function rememberCheckpoint(cycle, stage, score, hp) {
     profile.checkpoints[profile.selected] = { cycle, stage, score, hp };
     saveProfile();
@@ -226,7 +265,7 @@
 
   function requestProfileReset() {
     if (mode !== 'title') return;
-    showPanel('RESET SAVE', '归零存档？', '<p>四名斗士的续关记录、周目进度和最高积分将全部清空，选角与音效将恢复初始设置。</p>', [
+    showPanel('RESET SAVE', '归零存档？', '<p>四名斗士的续关记录、周目进度、连战解锁和最高积分将全部清空，选角与音效将恢复初始设置。</p>', [
       { label: '保留存档', primary: true, run: () => closePanel(true) },
       { label: '确认归零', run: () => {
         try { localStorage.removeItem(SAVE_KEY); } catch { /* The in-memory save is still reset. */ }
@@ -235,7 +274,7 @@
     ], () => ui.resetButton.focus());
   }
 
-  function begin(cycle, stage, score = 0, hp) {
+  function begin(cycle, stage, score = 0, hp, bossRush = false) {
     closePanel();
     wakeAudio();
     cue('start');
@@ -249,11 +288,11 @@
     hudStage = null;
     energyWasFull = false;
     renderer.reset?.();
-    const state = engine.reset(profile.selected, cycle, stage);
+    const state = engine.reset(profile.selected, cycle, stage, { bossRush });
     state.player.hp = entryHealth(hp, state.player.maxHp);
     state.score = score;
     stageEntry = { cycle, stage, score, hp: state.player.hp };
-    rememberCheckpoint(cycle, stage, score, state.player.hp);
+    if (!bossRush) rememberCheckpoint(cycle, stage, score, state.player.hp);
     releaseInputs();
     accumulator = 0;
     nextBeat = 0;
@@ -287,9 +326,10 @@
 
   function pause() {
     if (mode !== 'game' || ui.panel.open || engine.state.status !== 'playing') return;
-    showPanel('SIGNAL PAUSED', '行动暂停', '<p>返回主菜单后，可按进入本关时的生命值重新出发。</p>', [
+    const isRush = engine.state.bossRush;
+    showPanel('SIGNAL PAUSED', isRush ? '连战暂停' : '行动暂停', isRush ? '<p>重开连战将回到第一战。</p>' : '<p>返回主菜单后，可按进入本关时的生命值重新出发。</p>', [
       { label: '继续战斗', primary: true, run: () => closePanel(true) },
-      { label: '重打本关', run: retryStage },
+      { label: isRush ? '重开连战' : '重打本关', run: isRush ? startBossRush : retryStage },
       { label: '主菜单', run: returnToTitle },
     ]);
   }
@@ -315,25 +355,30 @@
       pickupNotice = null;
       showBanner(`STAGE ${ordinal(detail.stage)} · ${cycleInfo(state.cycle).en}`, detail.level.name, detail.level.brief, 2.55);
     }
-    if (type === 'boss' && detail.phase === 1) showBanner('TARGET ACQUIRED', detail.enemy.name, detail.enemy.config?.epithet || '首领出现 · 留意攻击预警', 2.15);
+    if (type === 'boss' && detail.phase === 1) showBanner(state.bossRush ? `BOSS ${ordinal(state.stage)} / ${levels.length}` : 'TARGET ACQUIRED', detail.enemy.name, detail.enemy.config?.epithet || '首领出现 · 留意攻击预警', 2.15);
     if (type === 'boss' && detail.phase === 2) showBanner('OVERDRIVE', '首领进入过载', '留意变招与二段攻击', 1.55);
     if (type === 'parry') showBanner('PERFECT GUARD', '精准弹反', '能量回充', .8);
     if (type === 'ultimate') showBanner('OVERDRIVE', detail.ability.name, state.player.fighter.en, .9);
-    if (type === 'pickup' && detail.amount > 0) pickupNotice = {
-      text: `血瓶已拾取 · +${Number(detail.amount.toFixed(1))} 生命`,
+    if (type === 'pickup') pickupNotice = {
+      text: detail.amount > 0 ? `血瓶已拾取 · +${Number(detail.amount.toFixed(1))} 生命` : '血瓶已拾取 · 生命已满',
       until: state.time + 1.6,
     };
     if (['clear', 'victory', 'defeat'].includes(type)) registerResult(state);
   }
 
   function registerResult(state) {
-    if (state.status !== 'defeat') {
+    if (state.bossRush && state.status !== 'defeat') {
+      profile.rushBest = Math.max(profile.rushBest, state.stage + 1);
+      saveProfile();
+      if (state.status === 'clear') showBanner('BOSS RELAY', `已击破 ${state.stage + 1} / ${levels.length}`, '进入下一场', .86);
+    } else if (!state.bossRush && state.status !== 'defeat') {
       profile.bestScore = Math.max(profile.bestScore, state.score);
       profile.reachedStage = Math.max(profile.reachedStage, state.stage + 1);
       if (state.status === 'clear') {
         rememberCheckpoint(state.cycle, state.stage + 1, state.score, state.player.hp);
       } else {
         profile.clearedCycle = Math.max(profile.clearedCycle, state.cycle);
+        if (state.stage === levels.length - 1) profile.tenStageCleared = true;
         if (state.cycle < cycles.length) rememberCheckpoint(state.cycle + 1, 0, state.score, state.player.hp);
         else delete profile.checkpoints[profile.selected];
       }
@@ -343,20 +388,31 @@
     endingAt = performance.now() + 520;
   }
 
+  function advanceStage() {
+    closePanel();
+    hudStage = null;
+    renderer.reset?.();
+    if (!engine.advance()) return;
+    const { cycle, stage, score, player } = engine.state;
+    stageEntry = { cycle, stage, score, hp: player.hp };
+    ui.gameCanvas.focus({ preventScroll: true });
+  }
+
   function showResult(state) {
     const complete = state.status === 'victory';
     const lost = state.status === 'defeat';
+    if (state.bossRush) {
+      const beaten = complete ? levels.length : state.stage;
+      showPanel('BOSS RELAY', complete ? '十首领连战完成' : '连战中断', `<p>本次击败 ${beaten} / ${levels.length} 名首领，获得 ${formatScore(state.score)} 行动积分。</p>`, [
+        { label: complete ? '返回主菜单' : '重开连战', primary: true, run: complete ? returnToTitle : startBossRush },
+        ...(complete ? [] : [{ label: '主菜单', run: returnToTitle }]),
+      ], returnToTitle);
+      return;
+    }
     const nextCycle = complete && state.cycle < cycles.length ? state.cycle + 1 : null;
     const title = lost ? '行动中断' : complete ? (nextCycle ? '临渊城再次重启' : '轮回终止') : '街区突破';
     let description = `剩余生命 ${Math.ceil(state.player.hp)} / ${state.player.maxHp} 将带入下一关。`;
-    let proceed = { label: '进入下一关', primary: true, run: () => {
-      closePanel();
-      hudStage = null;
-      renderer.reset?.();
-      engine.advance();
-      stageEntry = { cycle: state.cycle, stage: state.stage, score: state.score, hp: state.player.hp };
-      ui.gameCanvas.focus({ preventScroll: true });
-    } };
+    let proceed = { label: '进入下一关', primary: true, run: advanceStage };
     if (lost) {
       description = `从${state.level.name}的起点重新挑战。`;
       proceed = { label: '重打本关', primary: true, run: retryStage };
@@ -364,7 +420,7 @@
       description = `${cycleInfo(nextCycle).description} 新周目继承剩余生命与行动积分。`;
       proceed = { label: `进入${cycleLabel(nextCycle)}`, primary: true, run: () => begin(nextCycle, 0, state.score, state.player.hp) };
     } else if (complete) {
-      description = '黑潮主机停止轮回，天亮后临渊城终于迎来了一个全新的清晨。三周目全数完成。';
+      description = '蚀日王座的重启信号终于消散，临渊城迎来一个全新的清晨。三周目全数完成。';
       proceed = { label: '返回主菜单', primary: true, run: returnToTitle };
     }
     const stats = `<div class="result-grid"><div><strong>${formatScore(state.score)}</strong>行动积分</div><div><strong>${state.bestCombo || 0}</strong>最高连击</div></div>`;
@@ -378,7 +434,7 @@
     const stageKey = `${state.cycle}-${level.id}-${player.fighter.id}`;
     if (hudStage !== stageKey) {
       hudStage = stageKey;
-      ui.gameChapter.textContent = `${cycleLabel(state.cycle)} · 第 ${state.stage + 1} 关`;
+      ui.gameChapter.textContent = state.bossRush ? `首领连战 · 第 ${state.stage + 1} / ${levels.length} 战` : `${cycleLabel(state.cycle)} · 第 ${state.stage + 1} 关`;
       ui.gameStage.textContent = level.name;
       ui.hudName.textContent = player.fighter.name;
       ui.hudIcon.style.setProperty('--fighter', player.fighter.color);
@@ -404,7 +460,7 @@
     ui.hudReady.hidden = !energyFull;
     if (energyFull && !energyWasFull) cue('energyReady');
     energyWasFull = energyFull;
-    ui.hudWave.textContent = `WAVE ${ordinal(state.wave)} / ${String(state.totalWaves).padStart(2, '0')}`;
+    ui.hudWave.textContent = state.bossRush ? `BOSS ${ordinal(state.stage)} / ${levels.length}` : `WAVE ${ordinal(state.wave)} / ${String(state.totalWaves).padStart(2, '0')}`;
     ui.hudScore.textContent = String(Math.floor(state.score)).padStart(6, '0');
     ui.hudBoss.hidden = !boss || boss.hp <= 0;
     if (boss) {
@@ -416,9 +472,9 @@
     ui.hudCombo.hidden = state.combo < 2;
     ui.hudComboCount.textContent = state.combo;
     const walking = state.status === 'playing' && state.nextX != null;
-    const canCollect = state.status === 'playing' && player.hp < player.maxHp && state.pickups?.length && !state.arena;
+    const canCollect = state.status === 'playing' && state.pickups?.length && !state.arena;
     const notice = pickupNotice?.until > state.time ? pickupNotice.text : '';
-    const hint = notice || (canCollect ? '血瓶 · 靠近拾取，回复 1/3 最大生命' : walking ? '向右移动，继续突破' : '');
+    const hint = notice || (canCollect ? (player.hp >= player.maxHp ? '血瓶 · 靠近拾取' : '血瓶 · 靠近拾取，回复 1/3 最大生命') : walking ? '向右移动，继续突破' : '');
     ui.battleHint.hidden = !hint || !ui.battleBanner.hidden;
     ui.battleHint.classList.toggle('is-pickup', Boolean(notice || canCollect));
     if (ui.battleHint.textContent !== hint) ui.battleHint.textContent = hint;
@@ -461,7 +517,8 @@
         }
         if (endingAt && now >= endingAt) {
           endingAt = 0;
-          showResult(state);
+          if (state.bossRush && state.status === 'clear') advanceStage();
+          else showResult(state);
         }
       }
       updateHud(state);
@@ -578,6 +635,9 @@
           anchorBoss: [112, 39, .33, 'triangle'], bellBoss: [475, 142, .18, 'square'],
           mirrorBoss: [570, 1020, .24, 'sine'], sifuBoss: [82, 161, .32, 'triangle'],
           tideBoss: [230, 56, .34, 'sawtooth'],
+          furnaceBoss: [129, 29, .33, 'square'], ossuaryBoss: [1100, 247, .28, 'triangle'],
+          reactorBoss: [220, 880, .31, 'sawtooth'], trenchBoss: [65, 33, .36, 'sine'],
+          eclipseBoss: [303, 70, .42, 'triangle'],
         }[detail.source.type];
         if (voice) tone(voice[0], voice[1], voice[2], .20, voice[3]);
         break;
@@ -633,6 +693,8 @@
   ui.resetButton.addEventListener('click', requestProfileReset);
   ui.rosterButton.addEventListener('click', () => showRoleArchive());
   ui.mapButton.addEventListener('click', showMap);
+  ui.routeButton.addEventListener('click', showMap);
+  ui.rushButton.addEventListener('click', showBossRush);
   ui.homeButton.addEventListener('click', () => { if (mode === 'game') pause(); });
   ui.pauseButton.addEventListener('click', pause);
   ui.panelClose.addEventListener('click', () => closePanel(true));

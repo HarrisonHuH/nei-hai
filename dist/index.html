@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101019">
-  <meta name="description" content="《逆海》原创赛博朋克横版格斗。四名斗士深入临渊城，在黑潮轮回中追查重启真相。">
+  <meta name="description" content="《逆海》原创赛博朋克横版格斗。四名斗士深入临渊城的十个战区，并在首领连战挑战十名异形首领。">
   <title>逆海 · NEON REQUIEM</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23101019'/%3E%3Cpath d='M12 34h13l8-19 8 33 6-14h6' fill='none' stroke='%23ff5c54' stroke-width='5'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
@@ -23,6 +23,8 @@
     <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
     <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6m-2-6V5m0 6h6M12 8v8"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+    <symbol id="i-rush" viewBox="0 0 32 32"><path d="m16 2 12 7v14l-12 7-12-7V9zm0 6 7 4v8l-7 4-7-4v-8zm0 5 3 3-3 3-3-3zM16 2v6m12 15-5-3M4 23l5-3"/></symbol>
     <symbol id="i-ninja" viewBox="0 0 48 48"><path d="m24 4 5 14 15-3-10 12 5 15-15-7-15 7 5-15L4 15l15 3zm0 14 6 6-6 6-6-6z"/></symbol>
     <symbol id="i-pirate" viewBox="0 0 48 48"><circle cx="24" cy="9" r="5"/><path d="M24 14v27m-9-22h18M7 26l-3 7 8-1m29-6 3 7-8-1M7 29c1 8 7 13 17 14 10-1 16-6 17-14"/></symbol>
     <symbol id="i-cowboy" viewBox="0 0 48 48"><path d="m12 25 4-13 8 4 8-4 4 13M4 23l8 5h24l8-5-3 9-8 4H15l-8-4zM20 23h8"/></symbol>
@@ -45,21 +47,37 @@
 
     <main>
       <section id="titleScreen">
-        <div class="hero">
+        <div class="command-layout">
+          <div class="hero">
           <div class="hero-art" aria-hidden="true"></div>
           <div class="hero-grid" aria-hidden="true"></div>
           <div class="hero-content">
-            <div class="eyebrow"><span></span> 原创赛博格斗街机</div>
+            <div class="eyebrow"><span></span> 临渊城战役</div>
             <h1><span>NEON</span><span>REQUIEM<span class="title-period">.</span></span><span class="sr-only">逆海</span></h1>
-            <div class="hero-cn"><span></span> 逆 海 <span></span></div>
-            <p>黑潮每夜重启临渊城。沿着断轨、雨港与霓虹深巷，打到循环的尽头。</p>
+            <p>每到午夜，黑潮就会重启临渊城。从锈雨船坞一路打到蚀日王座，追查循环的源头。</p>
             <div class="hero-actions">
               <button class="btn btn-primary" id="startButton" type="button"><svg><use href="#i-play"/></svg><span id="startLabel">开始行动</span><kbd>ENTER</kbd></button>
               <button class="btn btn-secondary" id="helpButton" type="button"><svg><use href="#i-keys"/></svg>操作指南</button>
               <button class="btn btn-secondary" id="newButton" type="button" hidden>新行动</button>
             </div>
           </div>
-          <div class="hero-foot"><span><i></i> 临渊城 · 锈雨船坞</span><span>01 <em>/</em> 05</span></div>
+            <div class="hero-foot"><span id="heroProgress"></span><span id="heroLocation"></span></div>
+          </div>
+          <aside class="command-side" aria-label="挑战与战役进度">
+            <section class="rush-console" id="rushConsole" aria-labelledby="rushHeading">
+              <div class="rush-glyph" aria-hidden="true"><svg><use href="#i-rush"/></svg></div>
+              <div class="rush-kicker kicker">BOSS RELAY</div>
+              <h2 id="rushHeading">首领连战</h2>
+              <p>十名首领接连登场。固定首周目难度。</p>
+              <button class="rush-button" id="rushButton" type="button"><svg aria-hidden="true"><use href="#i-lock"/></svg><span id="rushButtonText">查看解锁条件</span></button>
+              <div class="rush-record" id="rushRecord">通关首周目后解锁</div>
+            </section>
+            <section class="route-console" aria-labelledby="routeHeading">
+              <div class="route-heading"><h2 id="routeHeading">战役路线</h2><button type="button" class="plain-btn route-map" id="routeButton"><svg aria-hidden="true"><use href="#i-map"/></svg>地图</button></div>
+              <ol class="route-steps" id="routeSteps" aria-label="当前周目的关卡进度"></ol>
+              <div class="route-caption"><span id="routePosition"></span><strong id="routeCount"></strong></div>
+            </section>
+          </aside>
         </div>
 
         <section class="fighters" aria-labelledby="fighterHeading">
@@ -107,6 +125,7 @@
   <dialog id="panel" aria-labelledby="panelTitle"><div class="panel-body"><button class="panel-close plain-btn" id="panelClose" aria-label="关闭" type="button"><svg><use href="#i-close"/></svg></button><span id="panelKicker" class="kicker"></span><h2 id="panelTitle"></h2><div id="panelContent"></div><div class="panel-actions" id="panelActions"></div></div></dialog>
   <script src="content.js" defer></script>
   <script src="engine.js" defer></script>
+  <script src="abyss-art.js" defer></script>
   <script src="boss-art.js" defer></script>
   <script src="render.js" defer></script>
   <script src="game.js" defer></script>

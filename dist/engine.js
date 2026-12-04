@@ -16,6 +16,11 @@
     mirrorBoss: { radius: 88, height: 259 },
     sifuBoss: { radius: 91, height: 269 },
     tideBoss: { radius: 97, height: 247 },
+    furnaceBoss: { radius: 110, height: 255 },
+    ossuaryBoss: { radius: 117, height: 278 },
+    reactorBoss: { radius: 105, height: 300 },
+    trenchBoss: { radius: 122, height: 261 },
+    eclipseBoss: { radius: 126, height: 303 },
   };
   const HUMAN_HURTBOX = { radius: 27, height: 107 };
   const COMBO = [
@@ -102,6 +107,51 @@
       lanes: [{ height: 23, speed: 520, radius: 16, returnAfter: 310, travelRange: 728 },
         { height: 23, speed: 520, radius: 16, side: -1, returnAfter: 310, travelRange: 728 }],
     },
+    furnaceJet: {
+      name: '炉喉三喷', mode: 'volley', range: 670, windup: 0.99, recovery: 1.51, power: 0.82,
+      lanes: [{ height: 21, speed: 550, radius: 14 }, { height: 126, speed: 750, delay: 0.21, radius: 13 },
+        { height: 51, speed: 625, delay: 0.49, radius: 11 }],
+    },
+    slagCrater: {
+      name: '双炉流渣', mode: 'columns', range: 610, width: 86, offsets: [-32, 145], directional: true,
+      stagger: 0.28, jumpHeight: 47, activeTime: 0.8, windup: 1.02, recovery: 1.61, power: 0.8,
+    },
+    boneWheel: {
+      name: '瓷骨辗轮', mode: 'rush', range: 550, width: 110, travel: 530, jumpHeight: 54,
+      detonation: 0.61, windup: 1.05, recovery: 1.52, power: 1.04,
+    },
+    bonePincer: {
+      name: '双颚锁骨', mode: 'volley', range: 625, width: 34, offsets: [-230, 230], crossfire: true,
+      windup: 0.94, recovery: 1.49, power: 0.84,
+      lanes: [{ height: 19, speed: 555, lift: -42, radius: 13, travelRange: 480 },
+        { height: 21, speed: 490, lift: -22, radius: 13, travelRange: 480 }],
+    },
+    phaseArc: {
+      name: '跃极分叉', mode: 'phaseBlink', range: 460, width: 75, destinationShift: 122,
+      windup: 1.07, recovery: 1.52, power: 0.98,
+    },
+    relayZap: {
+      name: '三联雷柱', mode: 'columns', range: 660, width: 49, offsets: [-170, 0, 170], stagger: 0.24,
+      windup: 0.97, recovery: 1.46, power: 0.86,
+    },
+    trenchBreach: {
+      name: '极渊破水', mode: 'slam', range: 610, width: 121, windup: 1.02, recovery: 1.62, power: 0.99,
+      detonation: 0.69, arcHeight: -94, jumpHeight: 57,
+    },
+    pressureWake: {
+      name: '双相压帘', mode: 'volley', range: 710, windup: 0.98, recovery: 1.62, power: 0.86,
+      lanes: [{ height: 21, speed: 550, radius: 16, pull: 108 },
+        { height: 132, speed: 680, radius: 15, delay: 0.32 }],
+    },
+    umbraCage: {
+      name: '赤蚀裁影', mode: 'columns', range: 680, width: 171, offsets: [-245, 245], offsetTarget: -106,
+      stagger: 0.28, activeTime: 0.62, windup: 1.21, recovery: 1.72, power: 0.89,
+    },
+    eclipseScythe: {
+      name: '红冕回镰', mode: 'volley', range: 630, windup: 1.06, recovery: 1.60, power: 0.94,
+      lanes: [{ height: 25, speed: 585, radius: 15, returnAfter: 382, travelRange: 856 },
+        { height: 124, speed: 690, radius: 12, delay: 0.2, returnAfter: 294, travelRange: 703 }],
+    },
   };
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -118,7 +168,7 @@
       this.state = null;
     }
 
-    reset(fighterId, cycle = 1, stage = 0) {
+    reset(fighterId, cycle = 1, stage = 0, { bossRush = false } = {}) {
       const fighter = this.fighters.find((entry) => entry.id === fighterId) || this.fighters[0];
       const maxHp = fighter.stats.hp;
       const player = {
@@ -131,7 +181,7 @@
         strike: null,
       };
       this.state = {
-        player, cycle: Math.max(1, Math.floor(cycle)), stage: 0, status: 'playing',
+        player, cycle: bossRush ? 1 : Math.max(1, Math.floor(cycle)), bossRush: Boolean(bossRush), stage: 0, status: 'playing',
         score: 0, combo: 0, bestCombo: 0, comboTimer: 0, time: 0, defeated: 0,
       };
       this.loadStage(clamp(Math.floor(stage), 0, this.levels.length - 1));
@@ -154,17 +204,20 @@
       this.lastEnemyX = null;
       const routeWidth = Math.max(VIEW_WIDTH, level.width || VIEW_WIDTH);
       this.bossX = level.bossX ?? routeWidth - 302;
+      this.waves = state.bossRush ? [] : level.waves;
       const width = level.boss ? Math.max(routeWidth, this.bossX + BOSS_ARENA_FORWARD + PLAYER_EDGE) : routeWidth;
+      const entryX = state.bossRush ? Math.max(PLAYER_EDGE, this.bossX - 185) : 222;
+      const camera = state.bossRush ? clamp(entryX - VIEW_WIDTH * 0.42, 0, width - VIEW_WIDTH) : 0;
       Object.assign(state, {
-        level, stage, status: 'playing', wave: 0, camera: 0, ground: FLOOR,
+        level, stage, status: 'playing', wave: 0, camera, ground: FLOOR,
         width, enemies: [],
         projectiles: [], effects: [], hazards: [], pickups: [], boss: null, arena: null,
-        nextX: level.waves[0]?.x ?? null, shake: 0, combo: 0, comboTimer: 0,
-        totalWaves: level.waves.length + Number(Boolean(level.boss)),
+        nextX: this.waves[0]?.x ?? (level.boss ? this.bossX : null), shake: 0, combo: 0, comboTimer: 0,
+        totalWaves: this.waves.length + Number(Boolean(level.boss)),
         stageTime: 0,
       });
       Object.assign(state.player, {
-        x: 222, y: FLOOR, vx: 0, vy: 0, facing: 1, action: 'idle', actionTime: 0,
+        x: entryX, y: FLOOR, vx: 0, vy: 0, facing: 1, action: 'idle', actionTime: 0,
         actionDuration: 0, hitFlash: 0, strike: null, invulnerable: 0, parryWindow: 0,
         comboStep: 0, comboExpires: 0, dashCooldown: 0, jumpBuffer: 0, attackBuffer: 0,
       });
@@ -503,6 +556,8 @@
       enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
       enemy.cooldown = Math.max(0, enemy.cooldown - dt);
       if (!alive(enemy)) {
+        enemy.arc = null;
+        enemy.y = Math.min(enemy.y, state.ground);
         enemy.vx *= Math.max(0, 1 - dt * 10);
         this.moveActor(enemy, dt, left, right);
         return;
@@ -531,7 +586,10 @@
         this.moveActor(enemy, dt, left, right);
         return;
       }
-      enemy.arc = null;
+      if (enemy.arc) {
+        enemy.arc = null;
+        enemy.y = Math.min(enemy.y, state.ground);
+      }
       if (enemy.actionTime > 0) {
         if (enemy.action === 'hurt') enemy.vx *= Math.max(0, 1 - dt * 9);
         this.moveActor(enemy, dt, left, right);
@@ -604,12 +662,15 @@
       const predict = kind === 'laserGrid' ? clamp(player.vx * 0.26, -85, 85) : 0;
       const lockX = player.x + predict + (move.offsetTarget || 0) * facing;
       const center = clamp(lockX, (arena?.left ?? 32) + margin, (arena?.right ?? width - 32) - margin);
-      const bossCentered = (mode === 'volley' && !move.crossfire) || kind === 'gravityPalm';
+      const path = mode === 'rush' || mode === 'phaseBlink';
+      const bossCentered = path || (mode === 'volley' && !move.crossfire) || kind === 'gravityPalm';
       const bounds = this.enemyBounds(enemy);
-      const destination = mode === 'slam' ? clamp(center, bounds.left, bounds.right) : undefined;
-      const x = destination ?? (bossCentered ? enemy.x : center);
+      const aim = mode === 'rush' ? enemy.x + facing * move.travel : center + facing * (move.destinationShift || 0);
+      const destination = path || mode === 'slam' ? clamp(aim, bounds.left, bounds.right) : undefined;
+      const x = bossCentered ? enemy.x : destination ?? center;
+      const targets = path ? [destination] : offsets.map((offset) => x + offset * (move.directional ? facing : 1));
       return {
-        kind, range: move.range, duration, x, width: move.width || 0, targets: offsets.map((offset) => x + offset),
+        kind, range: move.range, duration, x, width: move.width || 0, targets,
         name: move.name, color: enemy.color, facing, playerFacing: player.facing, destination, lanes: move.lanes,
       };
     }
@@ -627,10 +688,18 @@
 
     moveBossArc(enemy, dt) {
       const arc = enemy.arc;
+      const { player, ground } = this.state;
+      const previousX = enemy.x;
       arc.elapsed += dt;
       const progress = Math.min(1, arc.elapsed / arc.duration);
       enemy.x = arc.from + (arc.to - arc.from) * progress;
-      enemy.y = this.state.ground - 153 * Math.sin(progress * Math.PI);
+      enemy.y = ground - arc.height * Math.sin(progress * Math.PI);
+      if (arc.contact && !arc.connected && player.y > ground - arc.contact.jumpHeight
+        && player.x >= Math.min(previousX, enemy.x) - arc.contact.width
+        && player.x <= Math.max(previousX, enemy.x) + arc.contact.width) {
+        arc.connected = true;
+        this.receiveDamage(arc.contact.damage, enemy, enemy.x);
+      }
       if (progress === 1) enemy.arc = null;
     }
 
@@ -647,7 +716,8 @@
       const pace = boss ? (enemy.phase === 2 ? 1.45 : 1.65) : 1;
       enemy.cooldown = (move?.recovery ?? enemy.recovery) * pace;
       enemy.vx = 0;
-      const ranged = kind === 'shot' || Boolean(move && (move.detonation || ['volley', 'columns', 'ground'].includes(move.mode)));
+      const ranged = kind === 'shot' || Boolean(move && move.mode !== 'rush'
+        && (move.detonation || ['volley', 'columns', 'ground'].includes(move.mode)));
       this.emit('enemyAttack', { source: enemy, attackKind: kind, enemyKind: enemy.kind, ranged, telegraph: tell });
       if (move) {
         this.performBossMove(enemy, move, tell);
@@ -697,9 +767,22 @@
         return;
       }
 
-      if (move.mode === 'slam') {
+      if (move.mode === 'phaseBlink') {
+        this.performPhaseBlink(enemy, move, tell, damage);
+        return;
+      }
+
+      if (move.mode === 'slam' || move.mode === 'rush') {
         this.action(enemy, 'attack', move.detonation + 0.22);
-        enemy.arc = { from: enemy.x, to: tell.destination, duration: move.detonation, elapsed: 0 };
+        enemy.arc = {
+          from: enemy.x, to: tell.destination, duration: move.detonation, elapsed: 0, height: move.arcHeight ?? 153,
+        };
+        if (move.mode === 'rush') {
+          enemy.arc.height = 0;
+          enemy.arc.contact = { damage, width: move.width, jumpHeight: move.jumpHeight };
+          this.effect('trail', enemy.x, ground - 54, enemy.color, move.detonation, 130, extra);
+          return;
+        }
       }
       if (move.stagger || move.detonation) {
         targets.forEach((spot, index) => {
@@ -707,7 +790,7 @@
           this.state.hazards.push({
             x: spot, y: ground, range: move.width, width: move.width, kind, color: enemy.color,
             damage, source: enemy, life: warning, maxLife: warning, active: false,
-            jumpHeight: move.jumpHeight, cancelOnInterrupt: move.mode === 'slam',
+            jumpHeight: move.jumpHeight, cancelOnInterrupt: move.mode === 'slam', activeTime: move.activeTime,
           });
         });
         return;
@@ -732,6 +815,20 @@
         });
       }
       this.state.shake = Math.max(this.state.shake, move.mode === 'blink' ? 6 : 10);
+    }
+
+    performPhaseBlink(enemy, move, tell, damage) {
+      const { player, ground } = this.state;
+      const from = enemy.x;
+      const to = tell.destination;
+      enemy.x = to;
+      enemy.facing = direction(player.x - to, -tell.facing);
+      const extra = { pattern: tell.kind, width: move.width, facing: tell.facing, from, to };
+      this.effect('trail', (from + to) / 2, ground - 65, enemy.secondary || enemy.color, 0.42, Math.max(120, Math.abs(from - to)), extra);
+      this.effect('slash', to, ground - 54, enemy.color, 0.44, 122, extra);
+      if (player.y > ground - 71 && player.x >= Math.min(from, to) - move.width && player.x <= Math.max(from, to) + move.width) {
+        this.receiveDamage(damage, enemy, from, { attackKind: tell.kind });
+      }
     }
 
     fireBossVolley(enemy, move, tell, damage) {
@@ -852,15 +949,18 @@
           continue;
         }
         area.life -= dt;
-        if (area.life > 0 || area.active) continue;
-        area.active = true;
-        area.life = 0.36;
-        area.maxLife = 0.36;
-        this.effect('burst', area.x, area.y - 25, area.color, 0.34, area.range * 1.35, area.source ? { pattern: area.kind, width: area.width } : undefined);
+        if (!area.active) {
+          if (area.life > 0) continue;
+          area.active = true;
+          area.life = area.activeTime ?? 0.36;
+          area.maxLife = area.life;
+          this.effect('burst', area.x, area.y - 25, area.color, 0.34, area.range * 1.35, area.source ? { pattern: area.kind, width: area.width } : undefined);
+        } else if (!area.activeTime || area.connected || area.life <= 0) continue;
         const player = state.player;
         const jumpHeight = area.jumpHeight ?? (area.source ? Infinity : 58);
         if (Math.abs(player.x - area.x) < area.range && player.y > state.ground - jumpHeight) {
-          this.receiveDamage(area.damage, area.source || null, area.x, { attackKind: area.kind, ranged: true });
+          const result = this.receiveDamage(area.damage, area.source || null, area.x, { attackKind: area.kind, ranged: true });
+          area.connected = result === 'hit' || result === 'parried';
         }
       }
       state.hazards = state.hazards.filter((area) => area.life > 0);
@@ -912,11 +1012,11 @@
       const collected = [];
       state.pickups = state.pickups.filter((pickup) => {
         pickup.age += dt;
-        const amount = Math.min(player.maxHp - player.hp, pickup.healAmount);
-        if (pickup.age < 0.14 || amount <= 0 || Math.abs(player.x - pickup.x) > 39 || player.y < pickup.y - 67) return true;
+        if (Math.abs(player.x - pickup.x) > 39 || player.y < pickup.y - 67) return true;
+        const amount = Math.max(0, Math.min(player.maxHp - player.hp, pickup.healAmount));
         player.hp = Math.min(player.maxHp, player.hp + amount);
-        this.effect('ring', pickup.x, pickup.y - 27, pickup.color, 0.49, 75);
-        this.effect('text', pickup.x, pickup.y - 82, pickup.color, 0.75, 21, { text: `+${Number(amount.toFixed(1))}`, vy: -54 });
+        this.effect('ring', pickup.x, pickup.y - 27, pickup.color, 0.49, amount > 0 ? 75 : 45);
+        if (amount > 0) this.effect('text', pickup.x, pickup.y - 82, pickup.color, 0.75, 21, { text: `+${Number(amount.toFixed(1))}`, vy: -54 });
         collected.push({ pickup, target: player, amount });
         return false;
       });
@@ -945,7 +1045,7 @@
         return;
       }
 
-      const wave = level.waves[this.nextWave];
+      const wave = this.waves[this.nextWave];
       const boss = !wave;
       const x = wave?.x ?? this.bossX;
       state.nextX = x;

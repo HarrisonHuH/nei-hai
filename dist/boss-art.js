@@ -10,6 +10,11 @@
     ['#c29bff', '#50f5e4', '#393461'],
     ['#ff889e', '#ffcf8d', '#542745'],
     ['#a4acff', '#f768ab', '#28234c'],
+    ['#ff8548', '#ffd05b', '#58313c'],
+    ['#b5e995', '#68dba9', '#45666b'],
+    ['#5df7ff', '#8298ff', '#233451'],
+    ['#fa53b7', '#55e1ce', '#334662'],
+    ['#ff4d69', '#ffd278', '#33152d'],
   ];
   const FRAMES = [
     { x: 1.58, y: 1.59, crown: 187, shadow: 115 },
@@ -17,6 +22,11 @@
     { x: 1.45, y: 1.37, crown: 266, shadow: 90 },
     { x: 1.53, y: 1.53, crown: 220, shadow: 102 },
     { x: 1.59, y: 1.43, crown: 272, shadow: 113 },
+    { x: 1.48, y: 1.59, crown: 201, shadow: 126 },
+    { x: 1.48, y: 1.92, crown: 174, shadow: 119 },
+    { x: 1.52, y: 1.39, crown: 243, shadow: 108 },
+    { x: 1.39, y: 1.79, crown: 181, shadow: 133 },
+    { x: 1.52, y: 1.54, crown: 239, shadow: 126 },
   ];
   const PATTERNS = {
     anchorSlam: 'anchor', chainSweep: 'chain', crossfire: 'fan', highNoon: 'beam',
@@ -26,6 +36,9 @@
     anchorHook: 'hook', abyssFlood: 'flood', ricochet: 'rebound', railSalvo: 'salvo',
     prismCross: 'prism', mirrorEcho: 'echo', orbitWell: 'well', skyAxe: 'meteor',
     nullLattice: 'lattice', eventHorizon: 'horizon',
+    furnaceJet: 'forge', slagCrater: 'slag', boneWheel: 'wheel', bonePincer: 'pincer',
+    phaseArc: 'fork', relayZap: 'relay', trenchBreach: 'breach', pressureWake: 'wake',
+    umbraCage: 'umbra', eclipseScythe: 'scythe',
   };
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -128,6 +141,8 @@
     paint(ctx, null, color, 1.45);
   }
 
+  const abyss = window.NeonAbyssArt?.({ poly, ellipse, segment, paint, grad, light, arc, eye, diamond, fracture, ritual });
+
   function sequence(ctx, cue, { ground, stage, time, reduced }) {
     const [primary, secondary] = HUES[stage] || HUES[0];
     const progress = 1 - clamp(cue.life / cue.duration, 0, 1);
@@ -155,7 +170,9 @@
     const radius = (overdrive ? 229 : 179) * speed;
     light(ctx, 0, -68, 260, primary, 0.32);
     ellipse(ctx, 0, 1, 113 + radius, 11 + progress * 7, primary + '38');
-    if (stage === 0) {
+    if (stage >= 5 && abyss) {
+      abyss.sequence(ctx, stage, { primary, secondary, radius, speed, progress, time });
+    } else if (stage === 0) {
       for (let i = 0; i < 4; i++) {
         const r = radius + 12 + i * 23;
         arc(ctx, 0, -5 + i * 4, r, r * 0.15, Math.PI * 0.06, Math.PI * 0.94, i % 2 ? secondary : primary, 1.8);
@@ -434,7 +451,7 @@
     ctx.restore();
   }
 
-  const silhouettes = [kraken, worm, mirror, cocoon, singularity];
+  const silhouettes = [kraken, worm, mirror, cocoon, singularity, ...(abyss?.silhouettes || [])];
 
   function draw(ctx, enemy, { ground, stage, time, entrance, reduced }) {
     const [primary, secondary, shell] = HUES[stage] || HUES[0];
@@ -459,18 +476,30 @@
       for (let i = 1; i <= 5; i++) {
         const behind = Math.max(0, at - i * 0.065);
         const x = path.from + (path.to - path.from) * behind;
-        const y = ground - 151 * Math.sin(behind * Math.PI);
+        const y = ground - (path.height ?? 153) * Math.sin(behind * Math.PI);
         ctx.save();
         ctx.globalAlpha *= 0.33 * (1 - i / 6);
-        arc(ctx, x, y - 86, 79 - i * 8, 16 + i * 5, 0.19, TAU - 0.44, secondary, 1.9, -i * 0.11);
+        if (path.height === 0) {
+          arc(ctx, x, y - 93, 82 - i * 5, 81 - i * 6, 0.27, TAU - 0.41, secondary, 2.2);
+        } else if (path.height < 0) {
+          arc(ctx, x, ground - 3 - i * 2, 104 - i * 8, 6 + (at - behind) * 7, 0.21, TAU - 0.22, secondary, 2.15);
+        } else {
+          arc(ctx, x, y - 86, 79 - i * 8, 16 + i * 5, 0.19, TAU - 0.44, secondary, 1.9, -i * 0.11);
+        }
         ctx.restore();
       }
+    }
+    if (enemy.arc?.height < 0) {
+      ctx.beginPath();
+      ctx.rect(enemy.x - 370, -80, 740, ground + 82);
+      ctx.clip();
     }
     ctx.translate(enemy.x, enemy.y);
     ctx.scale(facing * framing.x, framing.y);
     if (entrance) {
       const reveal = smooth(clamp((1 - entrance.life / entrance.duration) * 2.65, 0, 1));
-      ctx.translate(0, (stage < 2 ? 37 : -42) * (1 - reveal));
+      const anchored = stage < 2 || stage === 5 || stage === 6 || stage === 8;
+      ctx.translate(0, (anchored ? 37 : -42) * (1 - reveal));
       ctx.scale(0.83 + reveal * 0.17, 0.89 + reveal * 0.11);
       ctx.globalAlpha *= 0.57 + reveal * 0.43;
     }
@@ -489,13 +518,14 @@
     } else if (attack) {
       ctx.translate(push * 7, 0);
     }
-    const frame = { time, phase: enemy.phase, action: enemy.action, pattern, peak, push, primary, secondary, shell };
+    const frame = { time, phase: enemy.phase, action: enemy.action, pattern, peak, push, primary, secondary, shell, travel: elapsed };
     (silhouettes[stage] || silhouettes[0])(ctx, frame);
     ctx.restore();
   }
 
   function column(ctx, x, ground, half, color, progress, pattern) {
-    const h = pattern === 'lattice' ? ground : pattern === 'grid' ? 238 : 185;
+    const wide = pattern === 'lattice' || pattern === 'umbra';
+    const h = wide ? ground : pattern === 'grid' || pattern === 'relay' ? 238 : 185;
     const fill = ctx.createLinearGradient(0, ground - h, 0, ground + 10);
     fill.addColorStop(0, 'transparent');
     fill.addColorStop(1, color + '83');
@@ -510,14 +540,20 @@
   }
 
   function stagedMark(ctx, x, ground, half, color, progress, pattern, time) {
-    if (['glass', 'grid', 'lattice'].includes(pattern)) {
+    if (['glass', 'grid', 'lattice', 'relay', 'umbra'].includes(pattern)) {
       column(ctx, x, ground, half, color, progress, pattern);
-      if (pattern === 'lattice') {
+      if (pattern === 'relay') {
+        const y = ground - 179;
+        diamond(ctx, x, y, 11, 19, color + '3a', color);
+        fracture(ctx, x, y + 22, half * 0.13, 90 + progress * 45, color + 'b9', time * 0.9);
+      }
+      if (pattern === 'lattice' || pattern === 'umbra') {
+        const edgeColor = pattern === 'umbra' ? '#ffd278a6' : color + '9e';
         for (const side of [-1, 1]) {
           const edge = x + side * half;
           segment(ctx, edge, 15, edge, ground + 8, color + '72', 1.2);
           for (let y = 82; y < ground; y += 84) {
-            segment(ctx, edge, y - 11, edge - 14 * side, y, color + '9e', 1.7);
+            segment(ctx, edge, y - 11, edge - 14 * side, y, edgeColor, 1.7);
           }
         }
       }
@@ -530,11 +566,14 @@
       light(ctx, x, lift, 48 + progress * 27, color, 0.44);
       ellipse(ctx, x, lift, radius, radius * 0.86, VOID, color, 1.9);
       arc(ctx, x, lift, radius * 1.75, radius * 0.46, 0.05, TAU - 0.1, WHITE + 'ce', 1.5, -0.35);
-    } else if (pattern === 'flood') {
+    } else if (pattern === 'flood' || pattern === 'breach') {
       for (let i = 0; i < 3; i++) {
         const width = half * (0.32 + i * 0.22);
-        arc(ctx, x, ground - 6 - i * 7, width, 4 + i * 3, Math.PI * 1.12, Math.PI * 1.88, color + 'cb', 1.22);
+        arc(ctx, x, ground - 6 - i * 7, width, 4 + i * 3, Math.PI * 1.12, Math.PI * 1.88, pattern === 'breach' ? '#55e1ceb9' : color + 'cb', 1.22);
       }
+    } else if (pattern === 'slag') {
+      for (const side of [-1, 1]) fracture(ctx, x, ground - 3, side * (half - 7), 6, '#ffd05bb0', side);
+      light(ctx, x, ground - 2, half, color, 0.21 + progress * 0.11);
     } else if (pattern === 'echo') {
       ctx.save();
       ctx.globalAlpha *= 0.43 + progress * 0.34;
@@ -593,7 +632,7 @@
     const direction = facing === 1 ? 0 : Math.PI;
     const origin = (enemy.hurtbox?.radius || 55) * 0.64;
     ctx.save();
-    if (['glass', 'grid', 'lattice', 'flood', 'echo', 'well', 'meteor'].includes(pattern)) {
+    if (['glass', 'grid', 'lattice', 'flood', 'echo', 'well', 'meteor', 'slag', 'relay', 'breach', 'umbra'].includes(pattern)) {
       for (let i = 0; i < targets.length; i++) {
         stagedMark(ctx, targets[i], ground, half, color, progress, pattern, time);
         if (pattern === 'flood' || pattern === 'echo') {
@@ -603,16 +642,17 @@
           }
         }
       }
-      if (pattern === 'meteor') {
+      if (pattern === 'meteor' || pattern === 'breach') {
         const destination = Number.isFinite(tell.destination) ? tell.destination : targets[0];
+        const diving = pattern === 'breach';
         ctx.beginPath();
-        ctx.moveTo(enemy.x, ground - 53);
-        ctx.quadraticCurveTo((enemy.x + destination) * 0.5, ground - 290, destination, ground - 47);
+        ctx.moveTo(enemy.x, ground - (diving ? 7 : 53));
+        ctx.quadraticCurveTo((enemy.x + destination) * 0.5, ground + (diving ? 66 : -290), destination, ground - (diving ? 7 : 47));
         ctx.setLineDash([13, 9]);
         paint(ctx, null, color + 'cb', 2);
         ctx.setLineDash([]);
       }
-      if (pattern === 'lattice' && targets.length === 2) {
+      if ((pattern === 'lattice' || pattern === 'umbra') && targets.length === 2) {
         const left = Math.min(...targets) + half + 2;
         const right = Math.max(...targets) - half - 2;
         if (right > left) {
@@ -621,18 +661,39 @@
           segment(ctx, right, ground + 4, right, ground + 12, '#7affd5a1', 1.2);
         }
       }
-    } else if (pattern === 'prism') {
-      const y = ground - (tell.lanes?.[0]?.height || 30);
+    } else if (pattern === 'wheel' || pattern === 'fork') {
+      const destination = Number.isFinite(tell.destination) ? tell.destination : targets[0];
+      const center = (enemy.x + destination) * 0.5;
+      groundTarget(ctx, center, ground, Math.abs(destination - enemy.x) * 0.5 + half, color, progress, pattern, time);
+      if (pattern === 'wheel') {
+        arc(ctx, destination, ground - 40, 34, 34, 0.15, TAU - 0.13, color + 'c2', 2);
+        for (let i = 0; i < 4; i++) {
+          const x = enemy.x + (destination - enemy.x) * (i + 1) / 5;
+          diamond(ctx, x, ground - 16, 9, 4, color + '85', color);
+        }
+      } else {
+        fracture(ctx, enemy.x, ground - 42, destination - enemy.x, 2, color + 'b9', 0);
+        diamond(ctx, destination, ground - 55, 17, 29, color + '53', WHITE);
+      }
+    } else if (pattern === 'prism' || pattern === 'pincer') {
       const meet = (targets[0] + targets[targets.length - 1]) * 0.5;
-      for (const emitter of targets) {
+      for (let i = 0; i < targets.length; i++) {
+        const emitter = targets[i];
+        const lane = tell.lanes?.[i];
+        const y = ground - (lane?.height || 30);
         const side = emitter < meet ? 1 : -1;
-        ray(ctx, emitter, y, Math.abs(emitter - meet) * 2, side === 1 ? 0 : Math.PI, color, progress, 1.65);
-        diamond(ctx, emitter, y, 12, 21, color + '55', WHITE + 'c8');
+        const angle = Math.atan2((lane?.lift || 0) / (lane?.speed || 1), side);
+        ray(ctx, emitter, y, lane?.travelRange || Math.abs(emitter - meet) * 2, angle, color, progress, 1.65);
+        if (pattern === 'pincer') {
+          arc(ctx, emitter, y, 15, 24, -1.28, 1.31, WHITE + 'd9', 1.8, side < 0 ? Math.PI : 0);
+        } else {
+          diamond(ctx, emitter, y, 12, 21, color + '55', WHITE + 'c8');
+        }
         ellipse(ctx, emitter, ground + 2, 23, 5, color + '3a', color, 1);
         light(ctx, emitter, y, 38, color, 0.25 + progress * 0.17);
       }
-    } else if (pattern === 'hook' || pattern === 'rebound' || pattern === 'salvo' || pattern === 'horizon') {
-      const fallbackHeight = { hook: 27, rebound: 49, salvo: 22, horizon: 23 }[pattern];
+    } else if (['hook', 'rebound', 'salvo', 'horizon', 'forge', 'wake', 'scythe'].includes(pattern)) {
+      const fallbackHeight = { hook: 27, rebound: 49, salvo: 22, horizon: 23, forge: 21, wake: 21, scythe: 25 }[pattern];
       const lanes = tell.lanes?.length ? tell.lanes : [{ height: fallbackHeight }];
       for (const lane of lanes) {
         const side = facing * (lane.side || 1);
@@ -641,16 +702,19 @@
         const angle = Math.atan2((lane.lift || 0) / (lane.speed || 1), side);
         const edge = side === 1 ? arena?.right - 18 : arena?.left + 18;
         const distance = Number.isFinite(edge) ? Math.abs(start - edge) : Infinity;
-        const laneLength = pattern === 'horizon' ? Math.min(lane.returnAfter || range, distance) : (lane.travelRange || range);
+        const returning = pattern === 'horizon' || pattern === 'scythe';
+        const laneLength = returning ? Math.min(lane.returnAfter || range, distance) : (lane.travelRange || range);
         const reachesEdge = pattern === 'rebound' && distance < laneLength;
-        ray(ctx, start, y, reachesEdge ? Math.abs(start - edge) : laneLength, angle, color, progress, pattern === 'hook' ? 3.2 : 2);
+        const laneColor = pattern === 'forge' && lane.delay ? '#ffd05b' : color;
+        ray(ctx, start, y, reachesEdge ? Math.abs(start - edge) : laneLength, angle, laneColor, progress, pattern === 'hook' ? 3.2 : 2);
         light(ctx, start, y, 30, color, 0.27 + progress * 0.24);
         if (reachesEdge) {
           diamond(ctx, edge, y, 9, 15, color + '62', WHITE + 'a8');
           ray(ctx, edge, y - 4, Math.min(220, laneLength - distance), side === 1 ? Math.PI : 0, color, progress, 1.25);
-        } else if (pattern === 'hook' || pattern === 'horizon') {
-          const marker = start + side * laneLength * (pattern === 'horizon' ? 1 : 0.45 + progress * 0.14);
+        } else if (pattern === 'hook' || returning) {
+          const marker = start + side * laneLength * (returning ? 1 : 0.45 + progress * 0.14);
           diamond(ctx, marker, y, 7, 4.5, color, WHITE + '98');
+          if (pattern === 'scythe') arc(ctx, marker, y, 12, 14, -1.25, 1.25, '#ffd278d4', 1.8, side < 0 ? Math.PI : 0);
         }
       }
     } else if (pattern === 'cleave' || pattern === 'implosion') {
@@ -706,13 +770,26 @@
   }
 
   function energyColumn(ctx, x, y, half, opacity, color, time, pattern, reduced) {
-    const wide = pattern === 'lattice';
-    const h = wide || pattern === 'grid' ? 620 : 345;
+    const wide = pattern === 'lattice' || pattern === 'umbra';
+    const h = wide || pattern === 'grid' || pattern === 'relay' ? 620 : 345;
+    if (pattern === 'relay') {
+      ctx.save();
+      ctx.globalAlpha *= opacity * (reduced ? 0.49 : 0.87);
+      light(ctx, x, y - 7, half * 2.3, color, 0.56);
+      for (let i = 0; i < (reduced ? 2 : 4); i++) {
+        const offset = Math.sin(i * 4.31 + time * 14) * half * 0.39;
+        fracture(ctx, x + offset * 0.39, y + 16, offset, -h, i % 2 ? WHITE : color, i * 0.43 + time * 1.4);
+        fracture(ctx, x + offset, y - i * 104, offset * 2.1, -91 - 37 * i, color + 'b7', i * 0.63);
+      }
+      ellipse(ctx, x, y + 18, half * 0.98, 8, null, color, 1.95);
+      ctx.restore();
+      return;
+    }
     const width = Math.max(5, half * (0.68 + opacity * 0.32));
     const paint = ctx.createLinearGradient(x - width, 0, x + width, 0);
     paint.addColorStop(0, 'transparent');
     paint.addColorStop(0.28, color + '80');
-    paint.addColorStop(0.5, wide ? color + 'bb' : WHITE);
+    paint.addColorStop(0.5, pattern === 'umbra' ? '#250d2ada' : wide ? color + 'bb' : WHITE);
     paint.addColorStop(0.72, color + '80');
     paint.addColorStop(1, 'transparent');
     ctx.save();
@@ -721,7 +798,7 @@
     if (wide) {
       for (const offset of [-0.64, -0.28, 0.29, 0.67]) {
         const beam = x + offset * width;
-        segment(ctx, beam + offset * 10, y - h, beam, y + 12, WHITE + 'd5', 1.5 + opacity * 1.3);
+        segment(ctx, beam + offset * 10, y - h, beam, y + 12, pattern === 'umbra' ? '#ffd278bb' : WHITE + 'd5', 1.5 + opacity * 1.3);
       }
     }
     ellipse(ctx, x, y + 8, width, 11, color + '79', WHITE, 1.4);
@@ -737,13 +814,24 @@
 
   function hazard(ctx, area, ground, time, reduced) {
     const pattern = PATTERNS[area.kind];
-    if (!['grid', 'lattice', 'flood', 'echo', 'well', 'meteor'].includes(pattern)) return false;
+    if (!['grid', 'lattice', 'flood', 'echo', 'well', 'meteor', 'slag', 'relay', 'breach', 'umbra'].includes(pattern)) return false;
     const life = clamp(area.life / (area.maxLife || 1), 0, 1);
     const color = area.color || '#ff6db0';
     ctx.save();
     if (!area.active) {
       stagedMark(ctx, area.x, area.y || ground, area.width || area.range || 40, color, 1 - life, pattern, time);
-    } else if (pattern !== 'grid' && pattern !== 'lattice') {
+    } else if (pattern === 'umbra') {
+      const half = area.width || area.range || 55;
+      ctx.globalAlpha *= (reduced ? 0.37 : 0.56) * Math.max(life, 0.48);
+      poly(ctx, [[area.x - half, 0], [area.x + half, 0], [area.x + half, ground + 10], [area.x - half, ground + 10]], grad(ctx, 0, ground, '#461432ae', '#150b29ce'), color + 'c2', 1.45);
+      segment(ctx, area.x - half, ground + 13, area.x - half + half * 2 * life, ground + 13, '#ffd278', 2.2);
+    } else if (pattern === 'slag') {
+      const half = area.width || area.range || 55;
+      ctx.globalAlpha *= (reduced ? 0.46 : 0.64) * Math.max(life, 0.59);
+      ellipse(ctx, area.x, ground - 1, half, 9, '#b63235bd', color, 2);
+      for (const side of [-1, 1]) fracture(ctx, area.x, ground - 2, side * half * 0.87, 2, '#ffd05bbb', side + time * 0.6);
+      segment(ctx, area.x - half, ground + 12, area.x - half + half * 2 * life, ground + 12, color, 2.2);
+    } else if (pattern !== 'grid' && pattern !== 'lattice' && pattern !== 'relay') {
       ctx.globalAlpha *= life * (reduced ? 0.26 : 0.44);
       ellipse(ctx, area.x, ground - 2, area.width || area.range || 40, 11, color + '42', color, 1.65);
     }
@@ -754,14 +842,21 @@
   function stagedImpact(ctx, pattern, half, opacity, color, time, reduced) {
     const progress = 1 - opacity;
     const radius = half * (0.51 + progress * 0.58);
-    const accent = pattern === 'flood' ? '#63fff1' : WHITE;
+    const accent = pattern === 'flood' || pattern === 'breach' ? '#63fff1' : WHITE;
     light(ctx, 0, -12, half * 1.5, color, reduced ? 0.29 : 0.46);
     arc(ctx, 0, 23, radius, radius * 0.19, 0, TAU, color, 2.4);
     arc(ctx, 0, 22, radius * 0.73, radius * 0.095, 0, TAU, accent + '9e', 1.15);
-    if (pattern === 'flood') {
+    if (pattern === 'slag') {
+      ellipse(ctx, 0, 21, radius, 17, '#bd3a46ad', color, 1.8);
+      for (let i = 0; i < (reduced ? 3 : 7); i++) {
+        const x = Math.sin(i * 2.36) * radius * 0.87;
+        const lift = 25 + Math.sin(i * 1.97) * 19 + progress * 28;
+        poly(ctx, [[x - 6, 18], [x, -lift], [x + 5, -lift * 0.71], [x + 10, 22]], grad(ctx, -lift, 22, '#ffd05bc2', '#df60444d'), color, 1.1);
+      }
+    } else if (pattern === 'flood' || pattern === 'breach') {
       for (let i = 0; i < (reduced ? 3 : 6); i++) {
         const x = (i - 2.5) * half * 0.29;
-        const lift = (48 + Math.sin(i * 0.79) * 67) * (0.42 + 0.58 * Math.sin(Math.PI * (0.09 + progress * 0.73)));
+        const lift = (pattern === 'breach' ? 1.33 : 1) * (48 + Math.sin(i * 0.79) * 67) * (0.42 + 0.58 * Math.sin(Math.PI * (0.09 + progress * 0.73)));
         ctx.beginPath();
         ctx.moveTo(x - 13, 27);
         ctx.quadraticCurveTo(x - 10, -lift * 0.71, x * 0.83 + 9, -lift);
@@ -814,16 +909,36 @@
     const life = clamp(fx.life / (fx.maxLife || 1), 0, 1);
     const color = fx.color || '#ff6da4';
     const radius = (fx.size || 55) * (0.27 + (1 - life) * 0.64);
-    if (pattern === 'glass' || pattern === 'grid' || pattern === 'lattice') {
+    if (['glass', 'grid', 'lattice', 'relay', 'umbra'].includes(pattern)) {
       energyColumn(ctx, fx.x, fx.y, fx.width || 38, life, color, time, pattern, reduced);
+      return true;
+    }
+    if (pattern === 'fork' && fx.kind === 'trail' && Number.isFinite(fx.from) && Number.isFinite(fx.to)) {
+      const length = fx.to - fx.from;
+      ctx.save();
+      ctx.globalAlpha *= life * (reduced ? 0.58 : 0.88);
+      for (const offset of [-13, 0, 13]) {
+        fracture(ctx, fx.from, fx.y + offset, length, -offset * 0.74, offset ? color : WHITE, offset + time * 1.7);
+      }
+      diamond(ctx, fx.to, fx.y, 17 + 17 * life, 28 + 19 * life, color + '62', WHITE);
+      ctx.restore();
       return true;
     }
     ctx.save();
     ctx.translate(fx.x, fx.y);
     ctx.scale(fx.facing || 1, 1);
     ctx.globalAlpha *= life * (reduced ? 0.7 : 1);
-    if (['flood', 'echo', 'well', 'meteor'].includes(pattern)) {
+    if (['flood', 'echo', 'well', 'meteor', 'slag', 'breach'].includes(pattern)) {
       stagedImpact(ctx, pattern, fx.width || 55, life, color, time, reduced);
+    } else if (pattern === 'fork') {
+      for (const side of [-1, 1]) {
+        fracture(ctx, 0, 0, side * radius * 1.21, -28 - radius * 0.24, color, side + time * 0.43);
+        fracture(ctx, 0, 3, side * radius * 0.82, 19, WHITE, side * 1.2);
+      }
+      light(ctx, 0, 0, radius, color, 0.46);
+    } else if (pattern === 'wheel') {
+      ellipse(ctx, 0, -35, radius * 0.66, radius * 0.66, null, color, life * 2.9 + 1.2);
+      fracture(ctx, -radius * 0.4, 53, radius * 1.5, -6, color + 'a8', 0.3 + time * 0.9);
     } else if (pattern === 'vortex' || pattern === 'implosion') {
       light(ctx, 0, 0, radius * 1.16, color, 0.59);
       ctx.scale(1, 0.61);
@@ -913,6 +1028,46 @@
         arc(ctx, -radius * i * 1.33, 0, radius * 0.64, radius * (0.85 - i * 0.14), -1.37, 1.37, color + 'b0', 1.35);
       }
       if (shot.returning) segment(ctx, -radius * 4.6, 0, -radius * 1.05, 0, WHITE + 'cd', 1.55);
+    } else if (pattern === 'forge') {
+      const length = Math.abs(shot.vx) * 0.21;
+      const tail = ctx.createLinearGradient(-length, 0, radius, 0);
+      tail.addColorStop(0, 'transparent');
+      tail.addColorStop(0.69, color + 'a7');
+      tail.addColorStop(1, '#ffd05b');
+      poly(ctx, [[-length, 0], [-radius * 1.2, -radius], [radius * 0.91, -radius * 0.54], [radius * 1.42, 0], [radius * 0.42, radius * 0.81], [-radius * 1.2, radius]], tail);
+      segment(ctx, -length * 0.55, 0, radius, 0, WHITE, 2.25);
+      for (let i = 1; i <= 3; i++) {
+        const y = Math.sin(time * 14 + i * 3.4) * radius * i * 0.21;
+        diamond(ctx, -i * length * 0.29, y, radius * 0.34, radius * 0.15, i % 2 ? '#ffd05b' : color, null);
+      }
+    } else if (pattern === 'pincer') {
+      for (let i = 0; i < 3; i++) {
+        const x = -radius * i * 1.71;
+        const r = radius * (1 - i * 0.18);
+        arc(ctx, x, 0, radius * 0.8, r, -1.32, 1.32, i % 2 ? color : '#e3f1d5', 2.3 - i * 0.35);
+        segment(ctx, x - r * 1.5, 0, x + r * 0.86, 0, color + 'ac', 1.35);
+      }
+      diamond(ctx, radius * 0.72, 0, 4.4, 3, WHITE, color);
+    } else if (pattern === 'wake') {
+      const crest = shot.pull ? '#55e1ce' : '#ff8fdd';
+      ctx.beginPath();
+      ctx.moveTo(-radius * 5.4, radius * 0.43);
+      ctx.quadraticCurveTo(-radius, -radius * 1.1, radius * 0.81, -radius * 0.61);
+      ctx.quadraticCurveTo(radius * 1.65, -radius * 0.19, radius * 0.98, radius * 0.44);
+      ctx.quadraticCurveTo(radius * 0.18, radius * 0.13, -radius * 5.4, radius * 0.43);
+      paint(ctx, crest + '83', color, 1.45);
+      arc(ctx, -radius * 0.12, 0, radius * 1.42, radius * 0.72, -1.44, 0.89, WHITE, 1.85, 0.12);
+      for (let i = 1; i <= 3; i++) ellipse(ctx, -radius * i * 1.42, 0.7 * i + Math.sin(time * 9 + i) * 3, 2.2, 1.8, null, crest, 1);
+    } else if (pattern === 'scythe') {
+      const rim = shot.returning ? '#ffd278' : color;
+      ctx.beginPath();
+      ctx.moveTo(-radius * 1.92, -radius * 1.05);
+      ctx.bezierCurveTo(radius * 0.23, -radius * 1.42, radius * 1.54, -radius * 0.48, radius * 1.59, radius * 0.68);
+      ctx.bezierCurveTo(radius * 0.56, radius * 0.19, -radius * 0.76, radius * 0.38, -radius * 1.92, radius * 0.97);
+      ctx.bezierCurveTo(-radius * 0.66, radius * 0.25, -radius * 0.45, -radius * 0.27, -radius * 1.92, -radius * 1.05);
+      paint(ctx, color + '87', rim, 2.25);
+      arc(ctx, -radius * 0.41, 0, radius * 1.51, radius * 1.04, -1.43, 1.25, WHITE, 1.25);
+      segment(ctx, -radius * 4.5, -radius * 0.58, -radius * 0.87, -radius * 0.35, rim + '9a', 1.42);
     } else if (pattern === 'chain' || pattern === 'wave') {
       poly(ctx, [[-radius * 2.8, radius * 0.55], [-radius * 0.2, -radius], [radius * 0.65, -radius * 0.7], [radius, radius * 0.39], [-radius * 0.73, radius * 0.7]], color + '81', color, 1.5);
       ellipse(ctx, 0, 0, radius * 0.69, radius * 0.41, color + '68', WHITE, 1.7);

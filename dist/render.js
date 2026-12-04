@@ -14,6 +14,11 @@
     { tint: "#443c77", neon: "#b08dff", warm: "#52ffda", sign: "镜 巷", serial: "MIRROR WARD" },
     { tint: "#304566", neon: "#ff6387", warm: "#ffd48a", sign: "云 阁", serial: "GRAVITY DOJO / 430 M" },
     { tint: "#4a2a63", neon: "#8b9dff", warm: "#fa4c7e", sign: "黑 潮", serial: "BLACKTIDE CORE" },
+    { tint: "#573031", neon: "#ffd05b", warm: "#ff8548", sign: "熔 铸", serial: "IRON FOUNDRY" },
+    { tint: "#243f42", neon: "#b5e995", warm: "#68dba9", sign: "瓷 骨", serial: "PORCELAIN OSSUARY" },
+    { tint: "#233f63", neon: "#5df7ff", warm: "#8298ff", sign: "雷 冕", serial: "ION REACTOR" },
+    { tint: "#182d43", neon: "#55e1ce", warm: "#fa53b7", sign: "深 渊", serial: "ABYSSAL TRENCH" },
+    { tint: "#492639", neon: "#ffd278", warm: "#ff4d69", sign: "蚀 日", serial: "ECLIPSE THRONE" },
   ];
 
   function fract(value) {
@@ -86,11 +91,19 @@
       this.flashes = [];
       this.bossCues = [];
       this.motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-      this.backdrop = backdrop;
-      if (typeof backdrop === "string") {
-        this.backdrop = new Image();
-        this.backdrop.src = backdrop;
+      this.backdrops = new Map();
+      this.backdrop = this.loadBackdrop(backdrop);
+    }
+
+    loadBackdrop(source) {
+      if (typeof source !== "string") return source;
+      if (!this.backdrops.has(source)) {
+        const image = new Image();
+        image.decoding = "async";
+        image.src = source;
+        this.backdrops.set(source, image);
       }
+      return this.backdrops.get(source);
     }
 
     resize(logicalWidth = VIEW_W, logicalHeight = VIEW_H) {
@@ -278,7 +291,7 @@
       ctx.fillStyle = depth;
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
-      const img = this.backdrop;
+      const img = state.level?.backdrop ? this.loadBackdrop(state.level.backdrop) : this.backdrop;
       if (img?.complete && img.naturalWidth) {
         const w = VIEW_W + 130;
         const h = Math.max(ground + 40, w * img.naturalHeight / img.naturalWidth);
@@ -288,7 +301,7 @@
         ctx.drawImage(img, -(imageW - VIEW_W) * 0.15 - drift * 0.7, ground + 24 - h, imageW, h);
         ctx.globalAlpha = 1;
         ctx.fillStyle = district.tint;
-        ctx.globalAlpha = state.stage ? 0.23 : 0.085;
+        ctx.globalAlpha = state.level?.backdrop ? 0.12 : state.stage ? 0.23 : 0.085;
         ctx.fillRect(0, 0, VIEW_W, ground + 25);
         ctx.globalAlpha = 1;
       } else {
@@ -360,10 +373,67 @@
           this.drawArcade(ctx, x, y, district, i);
         } else if (stage === 3) {
           this.drawTemple(ctx, x, y, district, i);
-        } else {
+        } else if (stage === 4) {
           this.drawCore(ctx, x, y, district, i);
+        } else {
+          this.drawAbyssArchitecture(ctx, x, y, district, i, stage);
         }
       }
+    }
+
+    drawAbyssArchitecture(ctx, x, y, district, index, stage) {
+      if (stage === 5) {
+        const rails = [[x - 26, y - 54], [x - 26, y - 111], [x + 83, y - 111], [x + 112, y - 178], [x + 245, y - 178], [x + 266, y - 106], [x + 362, y - 106], [x + 362, y - 49]];
+        polygon(ctx, rails, "#201728", "#763d40", 2.2);
+        for (const inlet of [x + 50, x + 122, x + 209, x + 286]) {
+          glow(ctx, inlet, y - 65, 55, district.warm, 0.22);
+          line(ctx, inlet, y - 82, inlet, y - 40, "#100f22", 13);
+          line(ctx, inlet, y - 79, inlet, y - 51, district.neon + "c2", 2.5);
+        }
+      } else if (stage === 6) {
+        for (let rib = 0; rib < 4; rib++) {
+          const center = x + rib * 94;
+          const height = 117 + rib % 3 * 18;
+          ctx.beginPath();
+          ctx.moveTo(center - 40, y - 4);
+          ctx.quadraticCurveTo(center - 40, y - height * 0.66, center, y - height);
+          ctx.quadraticCurveTo(center + 40, y - height * 0.66, center + 40, y - 4);
+          ctx.strokeStyle = "#1c2832";
+          ctx.lineWidth = 10;
+          ctx.stroke();
+          ctx.strokeStyle = "#8fae9ba3";
+          ctx.lineWidth = 1.45;
+          ctx.stroke();
+          glow(ctx, center, y - 29, 51, district.warm, 0.22);
+        }
+      } else if (stage === 7) {
+        for (let coil = 0; coil < 3; coil++) {
+          const center = x + coil * 109;
+          const height = y - 116 - (coil % 2) * 41;
+          polygon(ctx, [[center - 33, y], [center - 22, height + 22], [center, height], [center + 22, height + 22], [center + 33, y]], "#122538", "#426180", 2);
+          for (let ring = 0; ring < 3; ring++) ellipse(ctx, center, height + ring * 14 + 37, 26 + ring * 3, 5, null, district.neon + "75", 1.4);
+          const pulse = this.motion?.matches ? 0.2 : 0.19 + Math.sin(index + coil + this.time * 4) * 0.09;
+          glow(ctx, center, height + 38, 71, district.neon, pulse);
+        }
+      } else if (stage === 8) {
+        for (let i = 0; i < 2; i++) {
+          const center = x + i * 189;
+          ellipse(ctx, center, y - 61, 75, 46, "#101e31", "#32445e", 8);
+          ellipse(ctx, center, y - 61, 60, 33, "#1b3148", district.neon + "75", 1.5);
+          line(ctx, center - 55, y - 49, center + 42, y - 75, district.warm + "40", 2.3);
+          glow(ctx, center, y - 61, 66, district.neon, 0.13);
+        }
+      } else {
+        for (const side of [1, -1]) {
+          const center = x + 143 + side * 91;
+          const height = y - 163 + side * 15;
+          polygon(ctx, [[center - 22, y], [center - 17, height + 34], [center, height], [center + 17, height + 35], [center + 24, y]], "#291b2a", "#905246", 1.35);
+          line(ctx, center, height + 23, center, y - 22, district.neon + "83", 1.35);
+          ellipse(ctx, center, height + 46, 2.2, 5, district.warm);
+          glow(ctx, center, height + 46, 45, district.warm, 0.25);
+        }
+      }
+      this.drawSign(ctx, x + 350, y - 96, district, index);
     }
 
     drawDock(ctx, x, y, district, index) {
@@ -949,10 +1019,17 @@
       } else {
         for (let i = 0; i < 56; i++) {
           const x = fract(noise(i + 31) + animate * (0.018 + noise(i + 2) * 0.04)) * VIEW_W;
-          const y = fract(noise(i) - animate * (0.023 + noise(i + 9) * 0.067)) * VIEW_H;
-          const w = 1 + noise(i + 12) * (stage === 3 ? 21 : 5);
+          const speed = stage === 8 ? 0.013 : 0.023;
+          const y = fract(noise(i) - animate * (speed + noise(i + 9) * 0.067)) * VIEW_H;
+          const w = 1 + noise(i + 12) * (stage === 3 ? 21 : stage === 7 ? 9 : 5);
           ctx.globalAlpha = 0.09 + noise(i + 3) * 0.29;
-          line(ctx, x, y, x + w, y - (stage === 1 ? w * 0.51 : 0.1), i % 4 ? district.neon : district.warm, i % 5 ? 0.9 : 1.8);
+          const color = i % 4 ? district.neon : district.warm;
+          if (stage === 8) {
+            ellipse(ctx, x, y, 1.3 + w * 0.44, 1.5 + w * 0.69, null, color, 0.9);
+          } else {
+            const angled = stage === 1 || stage === 5 || stage === 7;
+            line(ctx, x, y, x + w, y - (angled ? w * 0.55 : 0.1), color, i % 5 ? 0.9 : 1.8);
+          }
         }
       }
       ctx.restore();

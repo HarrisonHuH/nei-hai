@@ -117,6 +117,46 @@
       name: '黑潮主机', epithet: '黑潮奇点', kind: 'boss', hp: 360, speed: 148, damage: 21, range: 154,
       color: '#8b9dff', secondary: '#fa4c7e', pattern: ['laserGrid', 'nullLattice', 'corePulse', 'eventHorizon', 'burst', 'leap'],
     },
+    slagGuard: {
+      name: '炉渣铆钉卫', kind: 'heavy', hp: 82, speed: 99, damage: 15, range: 106,
+      color: '#ff985b', secondary: '#ffe082',
+    },
+    ossuaryStalker: {
+      name: '釉骨潜影', kind: 'leap', hp: 65, speed: 149, damage: 14, range: 152,
+      color: '#b9e89f', secondary: '#74dfb7',
+    },
+    relayShooter: {
+      name: '雷网中继兵', kind: 'shot', hp: 58, speed: 105, damage: 14, range: 385,
+      color: '#6af4ff', secondary: '#889dff',
+    },
+    trenchHunter: {
+      name: '裂鳍掠食者', kind: 'rush', hp: 69, speed: 172, damage: 15, range: 81,
+      color: '#54ddc2', secondary: '#ef70b8',
+    },
+    umbraWarden: {
+      name: '暗冕守卫', kind: 'guard', hp: 91, speed: 100, damage: 16, range: 105,
+      color: '#f2657a', secondary: '#ffd176',
+    },
+    furnaceBoss: {
+      name: '熔铸蚀兽', epithet: '熔炉长颚', kind: 'boss', hp: 390, speed: 124, damage: 22, range: 157,
+      color: '#ff8548', secondary: '#ffd05b', pattern: ['furnaceJet', 'anchorSlam', 'slagCrater', 'shockwave', 'charge'],
+    },
+    ossuaryBoss: {
+      name: '瓷骨冕主', epithet: '白釉骸像', kind: 'boss', hp: 420, speed: 135, damage: 23, range: 160,
+      color: '#b5e995', secondary: '#68dba9', pattern: ['boneWheel', 'mirrorStep', 'bonePincer', 'mirrorEcho', 'sweep'],
+    },
+    reactorBoss: {
+      name: '执雷圣监', epithet: '雷冕织体', kind: 'boss', hp: 455, speed: 151, damage: 24, range: 164,
+      color: '#5df7ff', secondary: '#8298ff', pattern: ['phaseArc', 'prismCross', 'relayZap', 'railSalvo', 'leap'],
+    },
+    trenchBoss: {
+      name: '无光行者', epithet: '深渊鳐幕', kind: 'boss', hp: 495, speed: 144, damage: 25, range: 170,
+      color: '#fa53b7', secondary: '#55e1ce', pattern: ['trenchBreach', 'abyssFlood', 'pressureWake', 'anchorHook', 'leap'],
+    },
+    eclipseBoss: {
+      name: '蚀日王', epithet: '赤冕天蛹', kind: 'boss', hp: 540, speed: 154, damage: 26, range: 176,
+      color: '#ff4d69', secondary: '#ffd278', pattern: ['umbraCage', 'laserGrid', 'eclipseScythe', 'eventHorizon', 'burst', 'charge'],
+    },
   };
 
   const levels = [
@@ -184,6 +224,71 @@
       ],
       boss: 'tideBoss', bossX: 3500, extraEnemy: 'coreLeaper',
       hazard: { kind: 'drone', damage: 13, interval: 6.8, range: 85 },
+    },
+    {
+      id: 'foundry', name: '熔脉铸场', en: 'FURNACE VEINS', location: '临渊城 · 地脉深炉',
+      brief: '黑潮主机失联后，城底的铸场仍在生产新躯壳。越过熔炉的泄压口，切断输送线。',
+      backdrop: 'foundry.webp', color: '#ffad49', secondary: '#ff663b', width: 3975,
+      waves: [
+        { x: 465, enemies: ['coreRusher', 'slagGuard', 'railShooter', 'coreRusher'] },
+        { x: 1200, enemies: ['slagGuard', 'paperLeaper', 'mirrorShooter', 'coreLeaper', 'slagGuard'] },
+        { x: 2000, enemies: ['slagGuard', 'coreRusher', 'railShooter', 'coreLeaper', 'coreRusher'] },
+        { x: 2820, enemies: ['slagGuard', 'coreLeaper', 'railShooter', 'slagGuard', 'coreRusher', 'mirrorShooter'] },
+      ],
+      boss: 'furnaceBoss', bossX: 3560, extraEnemy: 'slagGuard',
+      hazard: { kind: 'heat', x: [690, 1370, 2240, 3130, 3590], damage: 13, interval: 6.7, range: 83 },
+    },
+    {
+      id: 'ossuary', name: '骨瓷神骸库', en: 'PORCELAIN OSSUARY', location: '临渊城 · 釉骨封存区',
+      brief: '库房里的白瓷保存着被抹去的名字。穿过绿雾，夺回通往天塔的原始档案。',
+      backdrop: 'ossuary.webp', color: '#a8fec0', secondary: '#85b78c', width: 4020,
+      waves: [
+        { x: 460, enemies: ['ossuaryStalker', 'chainGuard', 'ossuaryStalker', 'mirrorShooter'] },
+        { x: 1235, enemies: ['mirrorShooter', 'ossuaryStalker', 'slagGuard', 'ossuaryStalker', 'chainGuard'] },
+        { x: 2015, enemies: ['ossuaryStalker', 'coreLeaper', 'mirrorShooter', 'ossuaryStalker', 'slagGuard'] },
+        { x: 2850, enemies: ['ossuaryStalker', 'chainGuard', 'mirrorShooter', 'coreLeaper', 'ossuaryStalker', 'slagGuard'] },
+      ],
+      boss: 'ossuaryBoss', bossX: 3600, extraEnemy: 'ossuaryStalker',
+      hazard: { kind: 'drone', damage: 13, interval: 6.7, range: 79 },
+    },
+    {
+      id: 'reactor', name: '雷核天塔', en: 'THUNDER SPIRE', location: '临渊城 · 云层供电环',
+      brief: '天塔用失踪者的神经信号为城网供电。沿安全间隙登塔，夺下跨海升降机。',
+      backdrop: 'reactor.webp', color: '#5effff', secondary: '#5f85ff', width: 4110,
+      waves: [
+        { x: 455, enemies: ['relayShooter', 'coreRusher', 'relayShooter', 'gravityGuard', 'coreRusher'] },
+        { x: 1250, enemies: ['gravityGuard', 'relayShooter', 'ossuaryStalker', 'slagGuard', 'relayShooter'] },
+        { x: 2110, enemies: ['relayShooter', 'gravityGuard', 'coreRusher', 'relayShooter', 'ossuaryStalker', 'coreRusher'] },
+        { x: 2910, enemies: ['relayShooter', 'slagGuard', 'coreLeaper', 'relayShooter', 'gravityGuard', 'ossuaryStalker'] },
+      ],
+      boss: 'reactorBoss', bossX: 3690, extraEnemy: 'relayShooter',
+      hazard: { kind: 'electric', x: [740, 1460, 2390, 3160, 3750], damage: 14, interval: 6.5, range: 80 },
+    },
+    {
+      id: 'trench', name: '无光海沟', en: 'LIGHTLESS TRENCH', location: '临渊城 · 深海换压塔',
+      brief: '跨海升降机接入了废弃的换压站。追踪海床上的微光，找到最早一次轮回的记录。',
+      backdrop: 'trench.webp', color: '#62ffe5', secondary: '#e65ab4', width: 4270,
+      waves: [
+        { x: 460, enemies: ['trenchHunter', 'ossuaryStalker', 'mirrorShooter', 'trenchHunter', 'slagGuard'] },
+        { x: 1300, enemies: ['trenchHunter', 'coreLeaper', 'relayShooter', 'trenchHunter', 'ossuaryStalker'] },
+        { x: 2195, enemies: ['trenchHunter', 'gravityGuard', 'ossuaryStalker', 'trenchHunter', 'mirrorShooter', 'coreLeaper'] },
+        { x: 3010, enemies: ['ossuaryStalker', 'trenchHunter', 'relayShooter', 'slagGuard', 'trenchHunter', 'coreLeaper'] },
+      ],
+      boss: 'trenchBoss', bossX: 3820, extraEnemy: 'trenchHunter',
+      hazard: { kind: 'wind', x: [750, 1530, 2475, 3250, 3880], damage: 14, interval: 6.6, range: 96 },
+    },
+    {
+      id: 'eclipse', name: '蚀日王座', en: 'ECLIPSE THRONE', location: '临渊城 · 轮回原点',
+      brief: '蚀日王藏在城市永远等不到的清晨。击碎赤冕，夺回日出。',
+      backdrop: 'eclipse.webp', color: '#ff6e63', secondary: '#ffc767', width: 4380,
+      waves: [
+        { x: 460, enemies: ['umbraWarden', 'trenchHunter', 'relayShooter', 'ossuaryStalker', 'umbraWarden'] },
+        { x: 1335, enemies: ['trenchHunter', 'relayShooter', 'umbraWarden', 'ossuaryStalker', 'slagGuard', 'trenchHunter'] },
+        { x: 2205, enemies: ['umbraWarden', 'coreLeaper', 'relayShooter', 'trenchHunter', 'umbraWarden', 'ossuaryStalker'] },
+        { x: 3080, enemies: ['umbraWarden', 'trenchHunter', 'relayShooter', 'slagGuard', 'ossuaryStalker', 'trenchHunter', 'umbraWarden'] },
+      ],
+      boss: 'eclipseBoss', bossX: 3910, extraEnemy: 'umbraWarden',
+      hazard: { kind: 'drone', damage: 15, interval: 6.4, range: 88 },
     },
   ];
 
