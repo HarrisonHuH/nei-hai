@@ -11,6 +11,13 @@
     ['#ff889e', '#ffcf8d', '#542745'],
     ['#a4acff', '#f768ab', '#28234c'],
   ];
+  const FRAMES = [
+    { x: 1.58, y: 1.59, crown: 187, shadow: 115 },
+    { x: 1.50, y: 1.89, crown: 160, shadow: 121 },
+    { x: 1.45, y: 1.37, crown: 266, shadow: 90 },
+    { x: 1.53, y: 1.53, crown: 220, shadow: 102 },
+    { x: 1.59, y: 1.43, crown: 272, shadow: 113 },
+  ];
   const PATTERNS = {
     anchorSlam: 'anchor', chainSweep: 'chain', crossfire: 'fan', highNoon: 'beam',
     mirrorStep: 'mirror', glassRain: 'glass', gravityPalm: 'vortex', shockwave: 'wave',
@@ -323,6 +330,7 @@
 
   function draw(ctx, enemy, { ground, stage, time }) {
     const [primary, secondary, shell] = HUES[stage] || HUES[0];
+    const framing = FRAMES[stage] || FRAMES[0];
     const elapsed = 1 - clamp(enemy.actionTime / (enemy.actionDuration || 1), 0, 1);
     const peak = enemy.action === 'windup' ? elapsed : 0;
     const attack = ['shoot', 'attack'].includes(enemy.action);
@@ -332,10 +340,13 @@
     ctx.save();
     ctx.globalAlpha *= fallen ? (1 - elapsed) * 0.87 : 1;
     const gap = Math.max(0, ground - enemy.y);
-    ellipse(ctx, enemy.x, ground + 3, Math.max(28, 81 - gap * 0.27), 8, '#050414b2');
-    light(ctx, enemy.x, ground, 57, primary, 0.2 + peak * 0.16);
+    const shadow = Math.max(35, framing.shadow - gap * 0.29);
+    const center = enemy.x - (stage === 1 ? facing * 23 : 0);
+    ellipse(ctx, center, ground + 3, shadow, 10.5, '#050414c7');
+    ellipse(ctx, center, ground + 6, shadow * 0.77, 5.5, primary + '21');
+    light(ctx, center, ground, shadow * 0.82, primary, 0.2 + peak * 0.16);
     ctx.translate(enemy.x, enemy.y);
-    ctx.scale(facing, 1);
+    ctx.scale(facing * framing.x, framing.y);
     if (fallen) {
       ctx.translate(0, elapsed * 26);
       ctx.rotate(-elapsed * 0.72);
@@ -396,7 +407,7 @@
     ctx.restore();
   }
 
-  function telegraph(ctx, enemy, ground, time) {
+  function telegraph(ctx, enemy, ground, time, stage) {
     const tell = enemy.telegraph;
     const pattern = PATTERNS[tell?.kind];
     if (!pattern || enemy.kind !== 'boss' || enemy.action !== 'windup') return false;
@@ -453,7 +464,8 @@
       ray(ctx, enemy.x + facing * 35, y, range, direction, color, progress, 2.7);
       if (pattern === 'wave') ray(ctx, enemy.x - facing * 35, y, range, direction + Math.PI, color, progress, 2.7);
     }
-    const marker = enemy.y - (pattern === 'vortex' || pattern === 'wave' ? 229 : 217);
+    const framing = FRAMES[stage] || FRAMES[0];
+    const marker = enemy.y - framing.crown * framing.y - 24;
     light(ctx, enemy.x, marker, 28, color, 0.26 + progress * 0.36);
     poly(ctx, [[enemy.x, marker - 13], [enemy.x + 10, marker], [enemy.x, marker + 13], [enemy.x - 10, marker]], '#321a38', color, 1.3);
     segment(ctx, enemy.x, marker - 5, enemy.x, marker + 2, WHITE, 1.8);

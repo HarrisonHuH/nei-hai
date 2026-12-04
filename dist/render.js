@@ -3,6 +3,8 @@
 
   const VIEW_W = 1280;
   const VIEW_H = 720;
+  const PROFILE_W = 560;
+  const PROFILE_H = 380;
   const INK = "#050817";
   const TAU = Math.PI * 2;
 
@@ -51,11 +53,18 @@
     ctx.stroke();
   }
 
-  function ellipse(ctx, x, y, rx, ry, fill) {
-    ctx.fillStyle = fill;
+  function ellipse(ctx, x, y, rx, ry, fill, stroke, weight = 1) {
     ctx.beginPath();
     ctx.ellipse(x, y, rx, ry, 0, 0, TAU);
-    ctx.fill();
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (stroke) {
+      ctx.lineWidth = weight;
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    }
   }
 
   function glow(ctx, x, y, radius, color, opacity) {
@@ -83,13 +92,100 @@
       }
     }
 
-    resize() {
+    resize(logicalWidth = VIEW_W, logicalHeight = VIEW_H) {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.6);
-      const width = Math.round(VIEW_W * dpr);
-      const height = Math.round(VIEW_H * dpr);
+      const width = Math.round(logicalWidth * dpr);
+      const height = Math.round(logicalHeight * dpr);
       if (this.canvas.width !== width) this.canvas.width = width;
       if (this.canvas.height !== height) this.canvas.height = height;
-      this.ctx.setTransform(width / VIEW_W, 0, 0, height / VIEW_H, 0, 0);
+      this.ctx.setTransform(width / logicalWidth, 0, 0, height / logicalHeight, 0, 0);
+    }
+
+    renderFighter(fighter, time = 0) {
+      if (!fighter || !this.ctx) return;
+      this.resize(PROFILE_W, PROFILE_H);
+      this.time = this.motion?.matches || !Number.isFinite(time) ? 0 : time;
+      const ctx = this.ctx;
+      const center = PROFILE_W * 0.486;
+      const floor = PROFILE_H - 52;
+      this.drawProfileChamber(ctx, fighter, center, floor);
+
+      ctx.save();
+      ctx.translate(center, floor);
+      ctx.scale(2.18, 2.18);
+      const actor = { x: 0, y: 0, hp: fighter.stats.hp, action: "idle", facing: 1, fighter };
+      this.drawCharacter(ctx, actor, true, 0, 0);
+      ctx.restore();
+    }
+
+    drawProfileChamber(ctx, fighter, center, floor) {
+      const primary = fighter.color || "#53ffe0";
+      const secondary = fighter.secondary || "#aa84ff";
+      const wall = ctx.createLinearGradient(0, 0, 0, PROFILE_H);
+      wall.addColorStop(0, "#111123");
+      wall.addColorStop(0.69, "#18172c");
+      wall.addColorStop(1, "#070914");
+      ctx.fillStyle = wall;
+      ctx.fillRect(0, 0, PROFILE_W, PROFILE_H);
+
+      glow(ctx, center, floor - 114, 240, secondary, 0.28);
+      glow(ctx, center + 94, floor - 190, 160, primary, 0.13);
+
+      for (const side of [-1, 1]) {
+        const edge = side < 0 ? 0 : PROFILE_W;
+        const frameX = center + side * 155;
+        const innerX = center + side * 123;
+        polygon(ctx, [[edge, 0], [frameX + side * 69, 0], [frameX, 69], [frameX, 255], [frameX + side * 49, 289], [edge, 341]], "#0c0f206b", "#313047", 1.4);
+        polygon(ctx, [[frameX + side * 44, 35], [frameX + side * 33, 51], [frameX + side * 27, 51], [frameX + side * 34, 35]], primary + "60");
+        line(ctx, frameX, 81, frameX, 217, primary + "57", 1.4);
+        line(ctx, frameX + side * 7, 100, frameX + side * 7, 187, "#353852", 1.1);
+        line(ctx, innerX, 81, innerX, 251, secondary + "37", 1);
+        line(ctx, innerX, 251, innerX + side * 16, 264, secondary + "55", 1);
+        for (let i = 0; i < 5; i++) {
+          const x = frameX + (26 + i * 7) * side;
+          line(ctx, x, 247 - i * 3, x, 254 - i * 3, primary + "78", 1);
+        }
+      }
+
+      const panel = [[center - 97, 45], [center + 97, 45], [center + 120, 68], [center + 120, 244], [center + 98, 264], [center - 98, 264], [center - 120, 244], [center - 120, 68]];
+      polygon(ctx, panel, "#1216296d", secondary + "65", 1.05);
+      line(ctx, center - 91, 46, center + 91, 46, primary + "75", 1.3);
+      line(ctx, center - 54, 50, center + 54, 50, "#c0c8f190", 2.6);
+      for (let i = 0; i < 5; i++) {
+        const y = 78 + i * 36;
+        line(ctx, center - 119, y, center + 119, y, secondary + "25", 0.85);
+      }
+      ctx.save();
+      ctx.setLineDash([7, 9]);
+      ctx.beginPath();
+      ctx.ellipse(center, 174, 106, 108, 0, 0, TAU);
+      ctx.strokeStyle = primary + "46";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+
+      const sweep = 53 + (this.time * 26) % 204;
+      line(ctx, center - 118, sweep, center + 118, sweep, primary + "4d", 1.15);
+      for (let i = 0; i < 13; i++) {
+        const x = center + (noise(i + 4) - 0.5) * 238;
+        const y = 55 + fract(noise(i * 7) - this.time * (0.028 + noise(i + 11) * 0.057)) * 209;
+        ellipse(ctx, x, y, 0.8 + noise(i + 17) * 1.15, 0.85, i % 4 ? secondary + "80" : primary + "b9");
+      }
+
+      const platform = ctx.createLinearGradient(0, floor - 36, 0, PROFILE_H);
+      platform.addColorStop(0, "#232941");
+      platform.addColorStop(1, "#0b0e1c");
+      polygon(ctx, [[0, floor + 6], [center - 135, floor - 34], [center + 135, floor - 34], [PROFILE_W, floor + 8], [PROFILE_W, PROFILE_H], [0, PROFILE_H]], platform, "#333249");
+      for (let i = -4; i <= 4; i++) {
+        line(ctx, center + i * 25, floor - 33, center + i * 85, PROFILE_H, "#6f6b9a43");
+      }
+      line(ctx, 0, floor + 31, PROFILE_W, floor + 31, "#55557253");
+      ellipse(ctx, center, floor + 6, 126, 26, "#0a0b19", secondary + "89", 1.2);
+      ellipse(ctx, center, floor, 126, 24, "#172033", primary + "ac", 1.6);
+      ellipse(ctx, center, floor, 101, 18, "#111a2e", primary + "63", 1.15);
+      glow(ctx, center, floor - 8, 96, primary, 0.15);
+      line(ctx, center - 24, floor + 23, center + 24, floor + 23, primary, 2.7);
+      line(ctx, center - 15, floor + 26, center + 15, floor + 26, secondary, 1.35);
     }
 
     reset() {
@@ -128,11 +224,12 @@
       for (const pickup of state.pickups || []) this.drawPickup(ctx, pickup);
       const enemies = state.enemies || [];
       for (const enemy of enemies) {
-        if (!bossArt?.telegraph(ctx, enemy, ground, this.time)) this.drawTelegraph(ctx, enemy, ground);
+        if (!bossArt?.telegraph(ctx, enemy, ground, this.time, state.stage)) this.drawTelegraph(ctx, enemy, ground);
       }
-      const actors = [state.player, ...enemies].sort((a, b) => a.y - b.y);
+      const actors = [...enemies, state.player].sort((a, b) => Number(b.kind === "boss") - Number(a.kind === "boss") || a.y - b.y);
       for (const actor of actors) {
-        if (actor.x > camera - 160 && actor.x < camera + VIEW_W + 160) {
+        const margin = actor.kind === "boss" ? 300 : 160;
+        if (actor.x > camera - margin && actor.x < camera + VIEW_W + margin) {
           if (actor.kind === "boss" && bossArt) {
             bossArt.draw(ctx, actor, { ground, stage: state.stage, time: this.time });
           } else {

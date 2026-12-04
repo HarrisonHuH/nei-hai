@@ -13,6 +13,7 @@
   <svg class="symbol-bank" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="i-logo" viewBox="0 0 32 32"><path d="M2 18h8l5-11 5 19 4-8h6M9 7l4-4m11 29 5-5"/></symbol>
     <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></symbol>
+    <symbol id="i-profile" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M6 16v-1a3 3 0 0 1 6 0v1m3-6h3m-3 4h3"/></symbol>
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 9l5 6m0-6-5 6"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/></symbol>
@@ -30,6 +31,7 @@
     <header class="topbar">
       <button class="wordmark" id="homeButton" type="button" aria-label="返回主菜单"><span class="brand-icon"><svg><use href="#i-logo"/></svg></span><span><b>逆海</b><small>NEON REQUIEM</small></span></button>
       <nav class="top-actions" aria-label="主菜单">
+        <button class="plain-btn" id="rosterButton" type="button"><svg><use href="#i-profile"/></svg><span>角色档案</span></button>
         <button class="plain-btn" id="mapButton" type="button"><svg><use href="#i-map"/></svg><span>行动地图</span></button>
         <span class="top-divider"></span>
         <button class="plain-btn sound-button" id="soundButton" type="button" aria-pressed="true" aria-label="关闭音效"><svg><use href="#i-sound"/></svg><span>音效</span></button>
@@ -62,7 +64,7 @@
       </section>
 
       <section id="gameScreen" hidden aria-label="游戏战场">
-        <div class="game-top"><div class="stage-heading"><span id="gameChapter"></span><strong id="gameStage"></strong></div><div class="game-actions">
+        <div class="game-top"><div class="run-chapter" id="gameChapter" role="status"></div><div class="stage-heading"><strong id="gameStage"></strong></div><div class="game-actions">
           <button class="plain-btn" id="pauseButton" type="button" title="暂停（Esc）"><svg><use href="#i-pause"/></svg><span>暂停</span></button>
           <button class="plain-btn" id="fullscreenButton" type="button" aria-label="切换全屏" title="全屏"><svg><use href="#i-expand"/></svg></button>
         </div></div>
@@ -70,9 +72,9 @@
           <canvas id="gameCanvas" width="1280" height="720" tabindex="-1" aria-label="横版格斗战场"></canvas>
           <div class="arena-edge" aria-hidden="true"></div>
           <div class="hud">
-            <div class="hud-player"><div class="hud-icon" id="hudIcon"></div><div class="hud-vitals"><div class="hud-line"><strong id="hudName"></strong><span id="hudHpText"></span></div><div class="life-track"><span id="hudHp"></span></div><div class="energy-track"><span id="hudEnergy"></span></div></div></div>
+            <div class="hud-player"><div class="hud-icon" id="hudIcon"></div><div class="hud-vitals"><div class="hud-line"><strong id="hudName"></strong><span id="hudHpText"></span></div><div class="life-track"><span id="hudHp"></span></div><div class="energy-track"><span id="hudEnergy"></span></div><div class="hud-ready" id="hudReady" role="status" hidden><svg aria-hidden="true"><use href="#i-bolt"/></svg><strong>奥义就绪</strong><kbd>U</kbd></div></div></div>
             <div class="hud-score"><span id="hudWave"></span><strong id="hudScore">000000</strong><small>行动积分</small></div>
-            <div id="hudBoss" class="hud-boss" hidden><div class="hud-line"><strong id="hudBossName"></strong><span id="hudBossPhase"></span></div><div class="life-track"><span id="hudBossHp"></span></div></div>
+            <div id="hudBoss" class="hud-boss" hidden><div class="hud-line"><strong id="hudBossName"></strong><span id="hudBossPhase"></span></div><div class="life-track"><span id="hudBossHp"></span><b class="boss-hp-value" id="hudBossHpText"></b></div></div>
             <div class="combo" id="hudCombo" hidden><strong id="hudComboCount">0</strong> 连击</div>
           </div>
           <div class="battle-banner" id="battleBanner" hidden aria-live="polite"><small id="bannerLabel"></small><strong id="bannerTitle"></strong><span id="bannerText"></span></div>

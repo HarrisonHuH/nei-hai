@@ -5,9 +5,9 @@
   const $ = (id) => document.getElementById(id);
   const ui = Object.fromEntries([
     'titleScreen', 'gameScreen', 'gameCanvas', 'arena', 'fighterGrid', 'fighterDetail', 'startLabel', 'startButton',
-    'newButton', 'mapButton', 'helpButton', 'homeButton', 'soundButton', 'pauseButton', 'fullscreenButton',
+    'newButton', 'mapButton', 'rosterButton', 'helpButton', 'homeButton', 'soundButton', 'pauseButton', 'fullscreenButton',
     'footerProgress', 'gameChapter', 'gameStage', 'hudIcon', 'hudName', 'hudHpText', 'hudHp', 'hudEnergy', 'hudWave',
-    'hudScore', 'hudBoss', 'hudBossName', 'hudBossPhase', 'hudBossHp', 'hudCombo', 'hudComboCount', 'battleBanner',
+    'hudScore', 'hudBoss', 'hudBossName', 'hudBossPhase', 'hudBossHp', 'hudBossHpText', 'hudReady', 'hudCombo', 'hudComboCount', 'battleBanner',
     'bannerLabel', 'bannerTitle', 'bannerText', 'battleHint', 'combatStatus', 'combatSkill', 'combatUltimate',
     'panel', 'panelKicker', 'panelTitle', 'panelContent', 'panelActions', 'panelClose',
   ].map((id) => [id, $(id)]));
@@ -16,6 +16,7 @@
   const ordinal = (index) => String(index + 1).padStart(2, '0');
   const icon = (name) => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const valueInRange = (value, max) => Math.min(max, Math.max(0, Math.floor(Number(value) || 0)));
+  const entryHealth = (hp, max) => Number.isFinite(hp) && hp > 0 ? Math.min(hp, max) : max;
   const cycleInfo = (cycle) => cycles[Math.min(cycles.length, cycle) - 1];
   const cycleLabel = (cycle) => `第 ${cycle} 周目`;
   const formatScore = (score) => Math.floor(score).toLocaleString('zh-CN');
@@ -29,6 +30,7 @@
       const cycle = valueInRange(saved?.cycle, cycles.length);
       if (cycle) checkpoints[fighter.id] = {
         cycle, stage: valueInRange(saved.stage, levels.length - 1), score: valueInRange(saved.score, 1e9),
+        hp: entryHealth(saved.hp, fighter.stats.hp),
       };
     }
     return {
@@ -67,6 +69,8 @@
   let beat = 0;
   let hudStage = null;
   let pickupNotice = null;
+  let rolePreview = null;
+  let energyWasFull = false;
 
   function saveProfile() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile)); } catch { /* Play in memory. */ }
@@ -82,6 +86,14 @@
     ui.footerProgress.textContent = profile.bestScore ? `最佳行动 ${formatScore(profile.bestScore)} PTS` : '';
   }
 
+  function selectFighter(fighter) {
+    profile.selected = fighter.id;
+    saveProfile();
+    updateTitle();
+    wakeAudio();
+    cue('select');
+  }
+
   function buildRoster() {
     for (const fighter of fighters) {
       const card = document.createElement('button');
@@ -91,13 +103,7 @@
       card.style.setProperty('--fighter', fighter.color);
       card.title = `${fighter.bio}\n${fighter.skill.name} · ${fighter.skill.description}\n${fighter.ultimate.name} · ${fighter.ultimate.description}`;
       card.innerHTML = `<span class="fighter-icon">${icon(fighter.id)}</span><span><strong>${fighter.name}</strong><small>${fighter.en}</small><em>${fighter.role}</em></span>`;
-      card.addEventListener('click', () => {
-        profile.selected = fighter.id;
-        saveProfile();
-        updateTitle();
-        wakeAudio();
-        cue('select');
-      });
+      card.addEventListener('click', () => selectFighter(fighter));
       ui.fighterGrid.append(card);
     }
     updateTitle();
@@ -119,16 +125,56 @@
       ui.panelActions.append(button);
     });
     if (!ui.panel.open) ui.panel.showModal();
-    (ui.panelActions.querySelector('.btn-primary') || ui.panelClose).focus();
+    (ui.panelActions.querySelector('.btn-primary') || ui.panelClose).focus({ preventScroll: true });
   }
 
   function closePanel(restore = false) {
     const dismiss = panelDismiss;
     panelDismiss = null;
     if (ui.panel.open) ui.panel.close();
+    ui.panel.classList.remove('is-roster');
+    rolePreview = null;
     if (restore) {
       dismiss?.();
       if (mode === 'game' && engine.state.status === 'playing') ui.gameCanvas.focus({ preventScroll: true });
+    }
+  }
+
+  function showRoleArchive(fighterId = profile.selected) {
+    const fighter = fighters.find((entry) => entry.id === fighterId);
+    const tabs = fighters.map((entry) => `<button type="button" class="dossier-tab" data-dossier="${entry.id}" aria-pressed="${entry === fighter}">${icon(entry.id)}${entry.name}</button>`).join('');
+    const stats = [['生命值', fighter.stats.hp], ['移动速度', fighter.stats.speed], ['基础普攻', fighter.stats.damage]];
+    const abilities = [[fighter.skill, 'K', `${fighter.skill.cost} 能量`], [fighter.ultimate, 'U', '满能量']];
+    ui.panel.classList.add('is-roster');
+    showPanel('FIGHTER ARCHIVE', '角色档案', `
+      <div style="--dossier-accent:${fighter.color}">
+        <div class="dossier-switch" role="group" aria-label="切换角色">${tabs}</div>
+        <div class="dossier-layout">
+          <figure class="dossier-preview">
+            <canvas id="dossierCanvas" width="560" height="380" aria-label="${fighter.name}的待机动画"></canvas>
+            <dl class="dossier-stats">${stats.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+          </figure>
+          <div class="dossier-copy">
+            <div class="dossier-name"><h3>${fighter.name}</h3><small>${fighter.en}</small></div>
+            <div class="dossier-role">${fighter.role}</div>
+            <p>${fighter.bio}</p>
+            <div class="dossier-skills">${abilities.map(([ability, key, cost]) => `<div class="dossier-skill"><strong><kbd>${key}</kbd> ${ability.name}</strong><span>${ability.description}</span><small>${cost}</small></div>`).join('')}</div>
+            <ul class="dossier-notes">${fighter.styleNotes.map((note) => `<li>${note}</li>`).join('')}</ul>
+            <p>${fighter.controlsTip}</p>
+          </div>
+        </div>
+      </div>`, [
+      { label: `选用${fighter.name}`, primary: true, run: () => { selectFighter(fighter); closePanel(true); } },
+      { label: '返回', run: () => closePanel(true) },
+    ], () => ui.rosterButton.focus());
+    const previewRenderer = new window.NeonRenderer($('dossierCanvas'));
+    rolePreview = { renderer: previewRenderer, fighter, startedAt: performance.now() };
+    previewRenderer.renderFighter(fighter, 0);
+    for (const tab of ui.panelContent.querySelectorAll('[data-dossier]')) {
+      tab.addEventListener('click', () => {
+        if (tab.dataset.dossier !== fighterId) showRoleArchive(tab.dataset.dossier);
+      });
+      if (tab.dataset.dossier === fighterId) tab.focus({ preventScroll: true });
     }
   }
 
@@ -140,7 +186,7 @@
       ['<kbd>L</kbd>', '无敌闪避'], ['<kbd>I</kbd>', '格挡 / 精准弹反'],
       ['<kbd>U</kbd>', `奥义 · ${fighter.ultimate.name}`], ['<kbd>ESC</kbd>', '暂停'],
     ];
-    showPanel('COMBAT MANUAL', '操作指南', `<p>向右突破封锁，打倒每个街区的守卫和首领。攻击命中与弹反会积累能量，能量充满后即可释放奥义。每波结束后，走到血瓶旁可回复三分之一的最大生命。</p><div class="guide-grid">${keyboard.map(([key, label]) => `<div>${key} ${label}</div>`).join('')}</div><h3>${fighter.name} · ${fighter.role}</h3><p>${fighter.bio}</p><p>敌人出现预警时，闪避或在命中前按下格挡。精准格挡可把远程弹丸弹回去。手机可横屏游玩，触控按钮位于战场下方。</p>`, [
+    showPanel('COMBAT MANUAL', '操作指南', `<p>向右突破每个街区。攻击命中与弹反可积累能量，看到「奥义就绪」后按 U 释放。每波结束后，走到血瓶旁可回复三分之一的最大生命。进入下一关时继承剩余生命。</p><div class="guide-grid">${keyboard.map(([key, label]) => `<div>${key} ${label}</div>`).join('')}</div><h3>${fighter.name} · ${fighter.role}</h3><p>${fighter.bio}</p><p>敌人出现预警时，闪避或在命中前按下格挡。精准格挡可把远程弹丸弹回去。手机可横屏游玩，触控按钮位于战场下方。</p>`, [
       { label: '明白了', primary: true, run: () => closePanel(true) },
     ]);
   }
@@ -155,12 +201,12 @@
     ]);
   }
 
-  function rememberCheckpoint(cycle, stage, score) {
-    profile.checkpoints[profile.selected] = { cycle, stage, score };
+  function rememberCheckpoint(cycle, stage, score, hp) {
+    profile.checkpoints[profile.selected] = { cycle, stage, score, hp };
     saveProfile();
   }
 
-  function begin(cycle, stage, score = 0) {
+  function begin(cycle, stage, score = 0, hp) {
     closePanel();
     wakeAudio();
     cue('start');
@@ -168,13 +214,16 @@
     document.body.classList.add('playing');
     ui.titleScreen.hidden = true;
     ui.gameScreen.hidden = false;
-    stageEntry = { cycle, stage, score };
-    rememberCheckpoint(cycle, stage, score);
+    ui.rosterButton.hidden = true;
     endingAt = 0;
     hudStage = null;
+    energyWasFull = false;
     renderer.reset?.();
     const state = engine.reset(profile.selected, cycle, stage);
+    state.player.hp = entryHealth(hp, state.player.maxHp);
     state.score = score;
+    stageEntry = { cycle, stage, score, hp: state.player.hp };
+    rememberCheckpoint(cycle, stage, score, state.player.hp);
     releaseInputs();
     accumulator = 0;
     nextBeat = 0;
@@ -187,7 +236,7 @@
 
   function startSelected() {
     const saved = profile.checkpoints[profile.selected];
-    begin(saved?.cycle ?? 1, saved?.stage ?? 0, saved?.score ?? 0);
+    begin(saved?.cycle ?? 1, saved?.stage ?? 0, saved?.score ?? 0, saved?.hp);
   }
 
   function returnToTitle() {
@@ -198,6 +247,7 @@
     document.body.classList.remove('playing');
     ui.gameScreen.hidden = true;
     ui.titleScreen.hidden = false;
+    ui.rosterButton.hidden = false;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     updateTitle();
     ui.startButton.focus();
@@ -205,11 +255,16 @@
 
   function pause() {
     if (mode !== 'game' || ui.panel.open || engine.state.status !== 'playing') return;
-    showPanel('SIGNAL PAUSED', '行动暂停', '<p>返回主菜单后，可从本关起点继续行动。</p>', [
+    showPanel('SIGNAL PAUSED', '行动暂停', '<p>返回主菜单后，可按进入本关时的生命值重新出发。</p>', [
       { label: '继续战斗', primary: true, run: () => closePanel(true) },
-      { label: '重打本关', run: () => begin(stageEntry.cycle, stageEntry.stage, stageEntry.score) },
+      { label: '重打本关', run: retryStage },
       { label: '主菜单', run: returnToTitle },
     ]);
+  }
+
+  function retryStage() {
+    const { cycle, stage, score, hp } = stageEntry;
+    begin(cycle, stage, score, hp);
   }
 
   function showBanner(label, title, description, duration = 2.2) {
@@ -244,10 +299,10 @@
       profile.bestScore = Math.max(profile.bestScore, state.score);
       profile.reachedStage = Math.max(profile.reachedStage, state.stage + 1);
       if (state.status === 'clear') {
-        rememberCheckpoint(state.cycle, state.stage + 1, state.score);
+        rememberCheckpoint(state.cycle, state.stage + 1, state.score, state.player.hp);
       } else {
         profile.clearedCycle = Math.max(profile.clearedCycle, state.cycle);
-        if (state.cycle < cycles.length) rememberCheckpoint(state.cycle + 1, 0, state.score);
+        if (state.cycle < cycles.length) rememberCheckpoint(state.cycle + 1, 0, state.score, state.player.hp);
         else delete profile.checkpoints[profile.selected];
       }
       saveProfile();
@@ -261,21 +316,21 @@
     const lost = state.status === 'defeat';
     const nextCycle = complete && state.cycle < cycles.length ? state.cycle + 1 : null;
     const title = lost ? '行动中断' : complete ? (nextCycle ? '临渊城再次重启' : '轮回终止') : '街区突破';
-    let description = '靠近下一街区时会恢复部分生命与能量。';
+    let description = `剩余生命 ${Math.ceil(state.player.hp)} / ${state.player.maxHp} 将带入下一关。`;
     let proceed = { label: '进入下一关', primary: true, run: () => {
       closePanel();
-      stageEntry = { cycle: state.cycle, stage: state.stage + 1, score: state.score };
       hudStage = null;
       renderer.reset?.();
       engine.advance();
+      stageEntry = { cycle: state.cycle, stage: state.stage, score: state.score, hp: state.player.hp };
       ui.gameCanvas.focus({ preventScroll: true });
     } };
     if (lost) {
       description = `从${state.level.name}的起点重新挑战。`;
-      proceed = { label: '重打本关', primary: true, run: () => begin(stageEntry.cycle, stageEntry.stage, stageEntry.score) };
+      proceed = { label: '重打本关', primary: true, run: retryStage };
     } else if (nextCycle) {
-      description = `${cycleInfo(nextCycle).description} 新周目会保留行动积分。`;
-      proceed = { label: `进入${cycleLabel(nextCycle)}`, primary: true, run: () => begin(nextCycle, 0, state.score) };
+      description = `${cycleInfo(nextCycle).description} 新周目继承剩余生命与行动积分。`;
+      proceed = { label: `进入${cycleLabel(nextCycle)}`, primary: true, run: () => begin(nextCycle, 0, state.score, state.player.hp) };
     } else if (complete) {
       description = '黑潮主机停止轮回，天亮后临渊城终于迎来了一个全新的清晨。三周目全数完成。';
       proceed = { label: '返回主菜单', primary: true, run: returnToTitle };
@@ -291,7 +346,7 @@
     const stageKey = `${state.cycle}-${level.id}-${player.fighter.id}`;
     if (hudStage !== stageKey) {
       hudStage = stageKey;
-      ui.gameChapter.textContent = `${cycleLabel(state.cycle)} / ${ordinal(state.stage)}`;
+      ui.gameChapter.textContent = `${cycleLabel(state.cycle)} · 第 ${state.stage + 1} 关`;
       ui.gameStage.textContent = level.name;
       ui.hudName.textContent = player.fighter.name;
       ui.hudIcon.style.setProperty('--fighter', player.fighter.color);
@@ -302,7 +357,11 @@
     ui.hudHpText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
     ui.hudHp.style.transform = `scaleX(${Math.max(0, player.hp / player.maxHp)})`;
     ui.hudEnergy.style.transform = `scaleX(${player.energy / player.maxEnergy})`;
-    ui.hudEnergy.parentElement.classList.toggle('is-full', player.energy >= player.maxEnergy);
+    const energyFull = player.energy >= player.maxEnergy;
+    ui.hudEnergy.parentElement.classList.toggle('is-full', energyFull);
+    ui.hudReady.hidden = !energyFull;
+    if (energyFull && !energyWasFull) cue('energyReady');
+    energyWasFull = energyFull;
     ui.hudWave.textContent = `WAVE ${ordinal(state.wave)} / ${String(state.totalWaves).padStart(2, '0')}`;
     ui.hudScore.textContent = String(Math.floor(state.score)).padStart(6, '0');
     ui.hudBoss.hidden = !boss || boss.hp <= 0;
@@ -310,6 +369,7 @@
       ui.hudBossName.textContent = boss.name;
       ui.hudBossPhase.textContent = boss.telegraph?.name || (boss.phase === 2 ? '过载' : '首领');
       ui.hudBossHp.style.transform = `scaleX(${Math.max(0, boss.hp / boss.maxHp)})`;
+      ui.hudBossHpText.textContent = `${Math.ceil(boss.hp)} / ${boss.maxHp}`;
     }
     ui.hudCombo.hidden = state.combo < 2;
     ui.hudComboCount.textContent = state.combo;
@@ -320,7 +380,7 @@
     ui.battleHint.hidden = !hint || !ui.battleBanner.hidden;
     ui.battleHint.classList.toggle('is-pickup', Boolean(notice || canCollect));
     if (ui.battleHint.textContent !== hint) ui.battleHint.textContent = hint;
-    ui.combatStatus.textContent = player.energy >= player.maxEnergy ? '能量全满 · 奥义可用' : `${level.location} · 能量 ${Math.floor(player.energy)}%`;
+    ui.combatStatus.textContent = `${level.location} · 能量 ${Math.floor(player.energy)}%`;
   }
 
   function releaseInputs() {
@@ -364,6 +424,8 @@
       }
       updateHud(state);
       renderer.render(state, ui.panel.open ? 0 : dt, state.time);
+    } else if (rolePreview) {
+      rolePreview.renderer.renderFighter(rolePreview.fighter, (now - rolePreview.startedAt) / 1000);
     }
     requestAnimationFrame(frame);
   }
@@ -466,6 +528,7 @@
       case 'parry': tone(855, 1200, .25, .18, 'triangle'); break;
       case 'skill': tone(205, 610, .29, .18, 'square'); break;
       case 'ultimate': tone(70, 37, .58, .38, 'sawtooth'); tone(185, 680, .46, .21, 'triangle', .06); break;
+      case 'energyReady': [523, 784, 1047].forEach((note, i) => tone(note, note * 1.04, .2, .22, 'triangle', i * .07)); break;
       case 'boss': tone(76, 49, .5, .33, 'sawtooth'); break;
       case 'enemyAttack': {
         if (detail.enemyKind !== 'boss' || !detail.telegraph?.name) break;
@@ -506,6 +569,7 @@
     { label: '返回', run: () => closePanel(true) },
   ]));
   ui.helpButton.addEventListener('click', showHelp);
+  ui.rosterButton.addEventListener('click', () => showRoleArchive());
   ui.mapButton.addEventListener('click', showMap);
   ui.homeButton.addEventListener('click', () => { if (mode === 'game') pause(); });
   ui.pauseButton.addEventListener('click', pause);
