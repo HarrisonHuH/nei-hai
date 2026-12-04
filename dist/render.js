@@ -84,6 +84,7 @@
       this.ctx = canvas.getContext("2d");
       this.time = 0;
       this.flashes = [];
+      this.bossCues = [];
       this.motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
       this.backdrop = backdrop;
       if (typeof backdrop === "string") {
@@ -191,14 +192,29 @@
     reset() {
       this.time = 0;
       this.flashes = [];
+      this.bossCues = [];
     }
 
     event(event, detail = {}) {
       const type = typeof event === "string" ? event : event?.type;
-      const color = detail.color || detail.source?.color || event?.color || "#80eaff";
+      const data = typeof event === "string" ? detail : event || {};
+      const color = data.color || data.source?.color || "#80eaff";
       if (type === "ultimate" || type === "parry" || type === "clear" || type === "stageClear") {
         this.flashes.push({ color, life: 0.23 });
       }
+      if (type === "stage") this.bossCues = [];
+      const enemy = type === "boss" ? data.enemy : type === "kill" ? data.target : data.source;
+      if (enemy?.kind !== "boss") return;
+      const kind = type === "boss" ? (data.phase === 2 ? "overdrive" : "arrival")
+        : type === "enemyAttack" ? "cast" : type === "kill" ? "collapse" : null;
+      if (!kind) return;
+      const duration = { arrival: 1.2, overdrive: 0.93, cast: 0.34, collapse: 0.86 }[kind];
+      if (this.bossCues.length >= 6) this.bossCues.shift();
+      this.bossCues.push({
+        id: enemy.id, kind, duration, life: duration, x: enemy.x, y: enemy.y,
+        facing: data.telegraph?.facing || enemy.facing, color: enemy.color,
+        attackKind: data.attackKind, targets: data.telegraph?.targets?.slice(),
+      });
     }
 
     render(state, dt = 1 / 60, time) {
@@ -210,38 +226,43 @@
       const camera = state.camera || 0;
       const ground = state.ground || 585;
       const bossArt = window.NeonBossArt;
-      const shake = this.motion?.matches ? 0 : Math.min(state.shake || 0, 16);
+      const reduced = Boolean(this.motion?.matches);
+      const bossTime = reduced ? 0 : this.time;
+      const shake = reduced ? 0 : Math.min(state.shake || 0, 16);
+      this.bossCues = this.bossCues.filter(cue => (cue.life -= Math.min(dt, 0.1)) > 0);
       this.drawBackground(ctx, state, district, camera, ground);
 
       ctx.save();
       ctx.translate(-camera + Math.sin(this.time * 132) * shake * 0.5, Math.cos(this.time * 108) * shake * 0.32);
       this.drawStreet(ctx, district, camera, ground);
+      for (const cue of this.bossCues) bossArt?.sequence?.(ctx, cue, { ground, stage: state.stage, time: bossTime, reduced });
       for (const hazard of state.hazards || []) {
-        if (!bossArt?.hazard(ctx, hazard, ground)) this.drawHazard(ctx, hazard, ground);
+        if (!bossArt?.hazard(ctx, hazard, ground, bossTime, reduced)) this.drawHazard(ctx, hazard, ground);
       }
       if (state.arena) this.drawArena(ctx, state.arena, district, ground);
       if (Number.isFinite(state.nextX)) this.drawBeacon(ctx, state.nextX, district, ground);
       for (const pickup of state.pickups || []) this.drawPickup(ctx, pickup);
       const enemies = state.enemies || [];
       for (const enemy of enemies) {
-        if (!bossArt?.telegraph(ctx, enemy, ground, this.time, state.stage)) this.drawTelegraph(ctx, enemy, ground);
+        if (!bossArt?.telegraph(ctx, enemy, ground, bossTime, state.stage, state.arena)) this.drawTelegraph(ctx, enemy, ground);
       }
       const actors = [...enemies, state.player].sort((a, b) => Number(b.kind === "boss") - Number(a.kind === "boss") || a.y - b.y);
       for (const actor of actors) {
         const margin = actor.kind === "boss" ? 300 : 160;
         if (actor.x > camera - margin && actor.x < camera + VIEW_W + margin) {
           if (actor.kind === "boss" && bossArt) {
-            bossArt.draw(ctx, actor, { ground, stage: state.stage, time: this.time });
+            const entrance = this.bossCues.find(cue => cue.id === actor.id && cue.kind === "arrival");
+            bossArt.draw(ctx, actor, { ground, stage: state.stage, time: bossTime, entrance: reduced ? null : entrance, reduced });
           } else {
             this.drawCharacter(ctx, actor, actor === state.player, ground, state.stage);
           }
         }
       }
       for (const projectile of state.projectiles || []) {
-        if (!bossArt?.projectile(ctx, projectile)) this.drawProjectile(ctx, projectile);
+        if (!bossArt?.projectile(ctx, projectile, bossTime)) this.drawProjectile(ctx, projectile);
       }
       for (const effect of state.effects || []) {
-        if (!bossArt?.effect(ctx, effect, this.time)) this.drawEffect(ctx, effect);
+        if (!bossArt?.effect(ctx, effect, bossTime, reduced)) this.drawEffect(ctx, effect);
       }
       ctx.restore();
 

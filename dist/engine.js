@@ -5,6 +5,8 @@
   const FLOOR = 585;
   const GRAVITY = 2000;
   const PLAYER_EDGE = 42;
+  const SKILL_COOLDOWN = 2;
+  const BOSS_DAMAGE_MULTIPLIER = 2;
   const BOSS_ARENA_BACK = 690;
   const BOSS_ARENA_FORWARD = 1010;
   const BOSS_PURSUIT_RANGE = 580;
@@ -29,6 +31,14 @@
       name: '断链潮刃', mode: 'volley', range: 625, windup: 0.65, recovery: 1.18, power: 0.9,
       lanes: [{ height: 20, speed: 585, radius: 14 }],
     },
+    anchorHook: {
+      name: '噬潮钩索', mode: 'volley', range: 680, windup: 0.9, recovery: 1.47, power: 0.9,
+      lanes: [{ height: 27, speed: 675, radius: 12, pull: 112 }],
+    },
+    abyssFlood: {
+      name: '归墟三涌', mode: 'columns', range: 620, width: 62, spacing: 132, stagger: 0.25, jumpHeight: 52,
+      windup: 1.06, recovery: 1.46, power: 0.82,
+    },
     crossfire: {
       name: '多节弹幕', mode: 'volley', range: 640, windup: 0.83, recovery: 1.46, power: 0.86,
       lanes: [{ height: 50, speed: 535, lift: -175 }, { height: 50, speed: 575 }, { height: 50, speed: 550, lift: 115 }],
@@ -37,11 +47,28 @@
       name: '哑钟死线', mode: 'volley', range: 875, windup: 1.18, recovery: 1.63, power: 1.27,
       lanes: [{ height: 48, speed: 1230, radius: 14 }],
     },
+    ricochet: {
+      name: '骨轨回弹', mode: 'volley', range: 740, windup: 0.9, recovery: 1.55, power: 0.9,
+      lanes: [{ height: 49, speed: 690, radius: 11, bounce: 1, travelRange: 2680 }],
+    },
+    railSalvo: {
+      name: '三段闭锁', mode: 'volley', range: 760, windup: 1.01, recovery: 1.67, power: 0.84,
+      lanes: [{ height: 22, speed: 515 }, { height: 119, speed: 615, delay: 0.27 }, { height: 49, speed: 585, delay: 0.53 }],
+    },
     mirrorStep: {
       name: '折镜换位', mode: 'blink', range: 610, width: 87, windup: 0.74, recovery: 1.2, power: 1.08,
     },
     glassRain: {
       name: '镜棱落雨', mode: 'columns', range: 700, width: 39, spacing: 141, windup: 0.98, recovery: 1.28, power: 0.95,
+    },
+    prismCross: {
+      name: '两极折射', mode: 'volley', range: 615, width: 29, offsets: [-220, 220], crossfire: true,
+      windup: 0.99, recovery: 1.61, power: 0.88,
+      lanes: [{ height: 30, speed: 540, radius: 12, travelRange: 440 }, { height: 30, speed: 540, radius: 12, side: -1, travelRange: 440 }],
+    },
+    mirrorEcho: {
+      name: '镜魇连影', mode: 'columns', range: 610, width: 73, offsets: [-43, 126], stagger: 0.28, jumpHeight: 62,
+      windup: 0.96, recovery: 1.36, power: 0.9,
     },
     gravityPalm: {
       name: '重力倒潮', mode: 'vortex', range: 310, width: 175, windup: 1.05, recovery: 1.21, power: 1.13,
@@ -50,6 +77,14 @@
       name: '截律地鸣', mode: 'volley', range: 685, windup: 0.68, recovery: 1.19, power: 0.91,
       lanes: [{ height: 21, speed: 610, radius: 13 }, { height: 21, speed: 610, radius: 13, side: -1 }],
     },
+    orbitWell: {
+      name: '星坠重井', mode: 'vortex', range: 570, width: 93, offsetTarget: 34,
+      windup: 1.15, recovery: 1.65, power: 0.93, pull: 211, pullRadius: 210, detonation: 0.38,
+    },
+    skyAxe: {
+      name: '坠天掌', mode: 'slam', range: 610, width: 109, windup: 0.92, recovery: 1.55, power: 1.02,
+      detonation: 0.56, jumpHeight: 57,
+    },
     laserGrid: {
       name: '相位栅栏', mode: 'columns', range: 760, width: 48, spacing: 128, stagger: 0.22,
       windup: 1.05, recovery: 1.43, power: 0.93,
@@ -57,6 +92,15 @@
     corePulse: {
       name: '奇点双脉', mode: 'volley', range: 760, windup: 0.87, recovery: 1.42, power: 1.02,
       lanes: [{ height: 117, speed: 830, radius: 12 }, { height: 23, speed: 540, radius: 15 }],
+    },
+    nullLattice: {
+      name: '零域双幕', mode: 'columns', range: 650, width: 145, offsets: [-216, 216], stagger: 0.17, offsetTarget: -102,
+      windup: 1.2, recovery: 1.68, power: 0.94,
+    },
+    eventHorizon: {
+      name: '视界回潮', mode: 'volley', range: 510, windup: 1.02, recovery: 1.57, power: 0.9,
+      lanes: [{ height: 23, speed: 520, radius: 16, returnAfter: 310, travelRange: 728 },
+        { height: 23, speed: 520, radius: 16, side: -1, returnAfter: 310, travelRange: 728 }],
     },
   };
 
@@ -82,7 +126,7 @@
         x: 222, y: FLOOR, vx: 0, vy: 0, facing: 1,
         hp: maxHp, maxHp, energy: 54, maxEnergy: 100,
         action: 'idle', actionTime: 0, actionDuration: 0, hitFlash: 0,
-        invulnerable: 0, parryWindow: 0, dashCooldown: 0,
+        invulnerable: 0, parryWindow: 0, dashCooldown: 0, skillCooldown: 0,
         comboStep: 0, comboExpires: 0, jumpBuffer: 0, attackBuffer: 0,
         strike: null,
       };
@@ -196,6 +240,7 @@
       player.invulnerable = Math.max(0, player.invulnerable - dt);
       player.parryWindow = Math.max(0, player.parryWindow - dt);
       player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+      player.skillCooldown = player.skillCooldown > dt + 1e-9 ? player.skillCooldown - dt : 0;
       player.comboExpires = Math.max(0, player.comboExpires - dt);
       player.jumpBuffer = input.jump ? 0.15 : Math.max(0, player.jumpBuffer - dt);
       player.attackBuffer = input.attack ? 0.31 : Math.max(0, player.attackBuffer - dt);
@@ -222,7 +267,7 @@
         this.action(player, 'dash', 0.22);
         this.effect('trail', player.x, player.y - 47, player.color, 0.29, 100, { facing: player.facing });
         this.emit('dash', { source: player });
-      } else if (input.skill && player.energy >= player.fighter.skill.cost && (free || canCancel)) {
+      } else if (input.skill && player.skillCooldown === 0 && player.energy >= player.fighter.skill.cost && (free || canCancel)) {
         this.startSkill(false, movement);
       } else if (guardPressed && (free || canCancel)) {
         player.facing = movement || player.facing;
@@ -298,6 +343,7 @@
       const duration = ultimate ? 0.67 : 0.41;
       const color = ultimate ? player.fighter.secondary : player.color;
       player.energy -= ultimate ? player.maxEnergy : ability.cost;
+      if (!ultimate) player.skillCooldown = SKILL_COOLDOWN;
       player.facing = movement || player.facing;
       player.attackBuffer = 0;
       player.parryWindow = 0;
@@ -467,9 +513,13 @@
           enemy.cooldown = Math.max(enemy.cooldown, 0.55);
           this.action(enemy, 'run');
         } else if (enemy.actionTime <= 0) this.enemyStrike(enemy);
-        else if (enemy.telegraph.kind === 'gravityPalm') this.applyGravityPull(enemy, dt);
+        else if (BOSS_MOVES[enemy.telegraph.kind]?.mode === 'vortex') this.applyGravityPull(enemy, dt);
       }
       if ((enemy.action === 'attack' || enemy.action === 'shoot') && enemy.actionTime > 0) {
+        if (enemy.arc) {
+          this.moveBossArc(enemy, dt);
+          return;
+        }
         if (enemy.charge && !enemy.connected) {
           const reach = boss ? enemy.hurtbox.radius + 22 : 65;
           if (Math.abs(player.x - enemy.x) < reach && Math.abs(player.y - enemy.y) < 85) {
@@ -481,6 +531,7 @@
         this.moveActor(enemy, dt, left, right);
         return;
       }
+      enemy.arc = null;
       if (enemy.actionTime > 0) {
         if (enemy.action === 'hurt') enemy.vx *= Math.max(0, 1 - dt * 9);
         this.moveActor(enemy, dt, left, right);
@@ -547,26 +598,40 @@
     prepareBossTell(enemy, move, kind, duration) {
       const { arena, player, width } = this.state;
       const { mode, spacing = 0 } = move;
-      const margin = spacing + 24;
+      const offsets = move.offsets || (spacing ? [-spacing, 0, spacing] : [0]);
+      const margin = Math.max(...offsets.map(Math.abs)) + 24;
+      const facing = direction(player.x - enemy.x, enemy.facing);
       const predict = kind === 'laserGrid' ? clamp(player.vx * 0.26, -85, 85) : 0;
-      const center = clamp(player.x + predict, (arena?.left ?? 32) + margin, (arena?.right ?? width - 32) - margin);
-      const x = mode === 'volley' || mode === 'vortex' ? enemy.x : center;
-      const targets = spacing ? [x - spacing, x, x + spacing] : [x];
-      const directionToPlayer = direction(player.x - enemy.x, enemy.facing);
+      const lockX = player.x + predict + (move.offsetTarget || 0) * facing;
+      const center = clamp(lockX, (arena?.left ?? 32) + margin, (arena?.right ?? width - 32) - margin);
+      const bossCentered = (mode === 'volley' && !move.crossfire) || kind === 'gravityPalm';
+      const bounds = this.enemyBounds(enemy);
+      const destination = mode === 'slam' ? clamp(center, bounds.left, bounds.right) : undefined;
+      const x = destination ?? (bossCentered ? enemy.x : center);
       return {
-        kind, range: move.range, duration, x, width: move.width || 0, targets,
-        name: move.name, color: enemy.color, facing: directionToPlayer, playerFacing: player.facing,
+        kind, range: move.range, duration, x, width: move.width || 0, targets: offsets.map((offset) => x + offset),
+        name: move.name, color: enemy.color, facing, playerFacing: player.facing, destination, lanes: move.lanes,
       };
     }
 
     applyGravityPull(enemy, dt) {
       const { player, arena, width } = this.state;
-      const { x, duration } = enemy.telegraph;
+      const { x, duration, kind } = enemy.telegraph;
+      const move = BOSS_MOVES[kind];
       if (player.invulnerable > 0 || enemy.actionTime > duration * 0.65) return;
       const distance = x - player.x;
-      if (Math.abs(distance) > 270) return;
-      const pull = Math.min(Math.abs(distance), dt * 187);
+      if (Math.abs(distance) > (move.pullRadius ?? 270)) return;
+      const pull = Math.min(Math.abs(distance), dt * (move.pull ?? 187));
       player.x = clamp(player.x + direction(distance) * pull, arena?.left ?? PLAYER_EDGE, arena?.right ?? width - PLAYER_EDGE);
+    }
+
+    moveBossArc(enemy, dt) {
+      const arc = enemy.arc;
+      arc.elapsed += dt;
+      const progress = Math.min(1, arc.elapsed / arc.duration);
+      enemy.x = arc.from + (arc.to - arc.from) * progress;
+      enemy.y = this.state.ground - 153 * Math.sin(progress * Math.PI);
+      if (progress === 1) enemy.arc = null;
     }
 
     enemyStrike(enemy) {
@@ -582,7 +647,7 @@
       const pace = boss ? (enemy.phase === 2 ? 1.45 : 1.65) : 1;
       enemy.cooldown = (move?.recovery ?? enemy.recovery) * pace;
       enemy.vx = 0;
-      const ranged = kind === 'shot' || Boolean(move && ['volley', 'columns', 'ground'].includes(move.mode));
+      const ranged = kind === 'shot' || Boolean(move && (move.detonation || ['volley', 'columns', 'ground'].includes(move.mode)));
       this.emit('enemyAttack', { source: enemy, attackKind: kind, enemyKind: enemy.kind, ranged, telegraph: tell });
       if (move) {
         this.performBossMove(enemy, move, tell);
@@ -622,28 +687,27 @@
     performBossMove(enemy, move, tell) {
       const { player, ground } = this.state;
       const { kind, targets, x, facing } = tell;
-      const damage = Math.round(enemy.damage * move.power);
+      const damage = Math.round(enemy.damage / BOSS_DAMAGE_MULTIPLIER * move.power) * BOSS_DAMAGE_MULTIPLIER;
       const extra = { pattern: kind, width: move.width, facing };
       this.action(enemy, move.mode === 'volley' ? 'shoot' : 'attack', move.mode === 'blink' ? 0.45 : 0.53);
 
       if (move.mode === 'volley') {
-        for (const lane of move.lanes) {
-          const heading = facing * (lane.side || 1);
-          this.addProjectile(enemy.x + heading * enemy.hurtbox.radius * 0.64, ground - lane.height, heading * lane.speed, lane.lift || 0, {
-            enemy: true, source: enemy, color: enemy.color, damage,
-            range: move.range, radius: lane.radius || 10, pattern: kind,
-          });
-        }
+        this.fireBossVolley(enemy, move, tell, damage);
         this.effect('burst', enemy.x + facing * 34, ground - 55, enemy.color, 0.27, 68, extra);
         return;
       }
 
-      if (move.stagger) {
+      if (move.mode === 'slam') {
+        this.action(enemy, 'attack', move.detonation + 0.22);
+        enemy.arc = { from: enemy.x, to: tell.destination, duration: move.detonation, elapsed: 0 };
+      }
+      if (move.stagger || move.detonation) {
         targets.forEach((spot, index) => {
-          const warning = 0.16 + index * move.stagger;
+          const warning = move.detonation ?? (0.16 + index * move.stagger);
           this.state.hazards.push({
             x: spot, y: ground, range: move.width, width: move.width, kind, color: enemy.color,
             damage, source: enemy, life: warning, maxLife: warning, active: false,
+            jumpHeight: move.jumpHeight, cancelOnInterrupt: move.mode === 'slam',
           });
         });
         return;
@@ -670,6 +734,22 @@
       this.state.shake = Math.max(this.state.shake, move.mode === 'blink' ? 6 : 10);
     }
 
+    fireBossVolley(enemy, move, tell, damage) {
+      const { arena, width, ground } = this.state;
+      const left = (arena?.left ?? 0) + 18;
+      const right = (arena?.right ?? width) - 18;
+      move.lanes.forEach((lane, index) => {
+        const heading = move.crossfire ? direction(tell.x - tell.targets[index]) : tell.facing * (lane.side || 1);
+        const origin = move.crossfire ? tell.targets[index] : enemy.x + heading * enemy.hurtbox.radius * 0.64;
+        const returnAt = lane.returnAfter ? clamp(origin + heading * lane.returnAfter, left, right) : undefined;
+        this.addProjectile(origin, ground - lane.height, heading * lane.speed, lane.lift || 0, {
+          enemy: true, source: enemy, color: enemy.color, damage, delay: lane.delay || 0,
+          range: lane.travelRange ?? move.range, radius: lane.radius || 10, pattern: tell.kind,
+          pull: lane.pull, bounceRemaining: lane.bounce || 0, returning: false, returnAt, left, right,
+        });
+      });
+    }
+
     addProjectile(x, y, vx, vy, options) {
       this.state.projectiles.push({
         x, y, vx, vy, radius: 8, enemy: false, hit: new Set(), ...options,
@@ -681,8 +761,13 @@
       const state = this.state;
       const player = state.player;
       state.projectiles = state.projectiles.filter((bullet) => {
+        if (bullet.delay > 0) {
+          bullet.delay = Math.max(0, bullet.delay - dt);
+          if (bullet.delay > 0) return true;
+        }
         const oldX = bullet.x;
         bullet.x += bullet.vx * dt;
+        this.turnProjectile(bullet);
         bullet.y += bullet.vy * dt;
         bullet.life -= dt;
         if (bullet.life <= 0 || bullet.y >= state.ground + 12 || bullet.y < -40 || bullet.x < 0 || bullet.x > state.width) return false;
@@ -706,7 +791,15 @@
             bullet.heavy = true;
             bullet.ranged = true;
             bullet.life = 0.85;
+            bullet.bounceRemaining = 0;
+            bullet.returnAt = undefined;
             return true;
+          }
+          if (result === 'hit' && bullet.pull && player.action === 'hurt') {
+            const { arena, width } = state;
+            const distance = bullet.source.x - player.x;
+            const pulled = player.x + direction(distance) * Math.min(bullet.pull, Math.abs(distance));
+            player.x = clamp(pulled, arena?.left ?? PLAYER_EDGE, arena?.right ?? width - PLAYER_EDGE);
           }
           return result === 'evaded';
         }
@@ -718,6 +811,20 @@
         }
         return true;
       });
+    }
+
+    turnProjectile(bullet) {
+      if (bullet.returnAt !== undefined && !bullet.returning && (bullet.x - bullet.returnAt) * direction(bullet.vx) >= 0) {
+        bullet.x = bullet.returnAt;
+        bullet.vx *= -1;
+        bullet.returning = true;
+        return;
+      }
+      if (bullet.bounceRemaining > 0 && (bullet.x < bullet.left || bullet.x > bullet.right)) {
+        bullet.x = clamp(bullet.x, bullet.left, bullet.right);
+        bullet.vx *= -1;
+        bullet.bounceRemaining -= 1;
+      }
     }
 
     updateHazards(dt) {
@@ -740,7 +847,7 @@
         this.emit('hazard', { hazard: state.hazards.at(-1) });
       }
       for (const area of state.hazards) {
-        if (area.source && !alive(area.source)) {
+        if (area.source && (!alive(area.source) || (area.cancelOnInterrupt && area.source.action === 'hurt'))) {
           area.life = 0;
           continue;
         }
@@ -751,7 +858,8 @@
         area.maxLife = 0.36;
         this.effect('burst', area.x, area.y - 25, area.color, 0.34, area.range * 1.35, area.source ? { pattern: area.kind, width: area.width } : undefined);
         const player = state.player;
-        if (Math.abs(player.x - area.x) < area.range && (area.source || player.y > state.ground - 58)) {
+        const jumpHeight = area.jumpHeight ?? (area.source ? Infinity : 58);
+        if (Math.abs(player.x - area.x) < area.range && player.y > state.ground - jumpHeight) {
           this.receiveDamage(area.damage, area.source || null, area.x, { attackKind: area.kind, ranged: true });
         }
       }
@@ -867,6 +975,7 @@
       const kind = boss ? 'boss' : config.kind;
       const scaling = Math.min(this.extraCycles, 12);
       const scaledHp = Math.round(config.hp * (this.modifiers.health || 1) * (1 + scaling * 0.12));
+      const scaledDamage = Math.round(config.damage * (this.modifiers.damage || 1) * (1 + scaling * 0.06));
       const maxHp = boss ? scaledHp * 2 : scaledHp;
       const enemy = {
         id: ++this.spawnSequence, type, name: config.name, kind, color: config.color,
@@ -875,7 +984,7 @@
         pattern: config.pattern?.length ? config.pattern : ['sweep', 'charge', 'shot', 'leap'],
         x, y: state.ground, vx: 0, vy: 0, facing: direction(state.player.x - x),
         hp: maxHp, maxHp, speed: config.speed * (this.modifiers.speed || 1),
-        damage: Math.round(config.damage * (this.modifiers.damage || 1) * (1 + scaling * 0.06)),
+        damage: boss ? scaledDamage * BOSS_DAMAGE_MULTIPLIER : scaledDamage,
         range: config.range, windup: config.windup || (boss ? 0.65 : kind === 'shot' ? 0.68 : 0.43),
         recovery: config.recovery || (boss ? 0.9 : kind === 'shot' ? 1.68 : 1.05),
         cooldown: (boss ? 0.96 : kind === 'shot' ? 0.85 : 0.53) + index * 0.24,

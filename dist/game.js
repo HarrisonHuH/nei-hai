@@ -5,14 +5,20 @@
   const $ = (id) => document.getElementById(id);
   const ui = Object.fromEntries([
     'titleScreen', 'gameScreen', 'gameCanvas', 'arena', 'fighterGrid', 'fighterDetail', 'startLabel', 'startButton',
-    'newButton', 'mapButton', 'rosterButton', 'helpButton', 'homeButton', 'soundButton', 'pauseButton', 'fullscreenButton',
+    'newButton', 'resetButton', 'mapButton', 'rosterButton', 'helpButton', 'homeButton', 'soundButton', 'pauseButton', 'fullscreenButton',
     'footerProgress', 'gameChapter', 'gameStage', 'hudIcon', 'hudName', 'hudHpText', 'hudHp', 'hudEnergy', 'hudWave',
     'hudScore', 'hudBoss', 'hudBossName', 'hudBossPhase', 'hudBossHp', 'hudBossHpText', 'hudReady', 'hudCombo', 'hudComboCount', 'battleBanner',
+    'hudSkill', 'hudSkillGlyph', 'hudSkillName', 'hudSkillCd',
     'bannerLabel', 'bannerTitle', 'bannerText', 'battleHint', 'combatStatus', 'combatSkill', 'combatUltimate',
     'panel', 'panelKicker', 'panelTitle', 'panelContent', 'panelActions', 'panelClose',
   ].map((id) => [id, $(id)]));
 
   const SAVE_KEY = 'neon-requiem-arcade-v1';
+  const SKILL_COOLDOWN = 2;
+  const STAGE_BASS = [55, 55, 65.4, 49, 55, 73.4, 65.4, 49];
+  const BOSS_BASS = [49, 49, 58.27, 49, 49, 65.41, 58.27, 43.65, 49, 49, 73.42, 65.41, 58.27, 58.27, 51.91, 43.65];
+  const BOSS_ARP = [0, 7, 12, 15, 12, 7, 10, 7];
+  const BOSS_TRANSPOSE = [0, 2, -2, 3, -1];
   const ordinal = (index) => String(index + 1).padStart(2, '0');
   const icon = (name) => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const valueInRange = (value, max) => Math.min(max, Math.max(0, Math.floor(Number(value) || 0)));
@@ -21,9 +27,14 @@
   const cycleLabel = (cycle) => `第 ${cycle} 周目`;
   const formatScore = (score) => Math.floor(score).toLocaleString('zh-CN');
 
+  function initialProfile() {
+    return { selected: fighters[0].id, sound: true, bestScore: 0, clearedCycle: 0, reachedStage: 0, checkpoints: {} };
+  }
+
   function readProfile() {
-    let stored = {};
-    try { stored = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch { /* Play in memory. */ }
+    let stored;
+    try { stored = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch { return initialProfile(); }
+    if (!stored || typeof stored !== 'object') return initialProfile();
     const checkpoints = {};
     for (const fighter of fighters) {
       const saved = stored.checkpoints?.[fighter.id];
@@ -67,6 +78,7 @@
   let lastImpactAt = -Infinity;
   let nextBeat = 0;
   let beat = 0;
+  let bossMusic = false;
   let hudStage = null;
   let pickupNotice = null;
   let rolePreview = null;
@@ -144,7 +156,7 @@
     const fighter = fighters.find((entry) => entry.id === fighterId);
     const tabs = fighters.map((entry) => `<button type="button" class="dossier-tab" data-dossier="${entry.id}" aria-pressed="${entry === fighter}">${icon(entry.id)}${entry.name}</button>`).join('');
     const stats = [['生命值', fighter.stats.hp], ['移动速度', fighter.stats.speed], ['基础普攻', fighter.stats.damage]];
-    const abilities = [[fighter.skill, 'K', `${fighter.skill.cost} 能量`], [fighter.ultimate, 'U', '满能量']];
+    const abilities = [[fighter.skill, 'K', `${fighter.skill.cost} 能量 · ${SKILL_COOLDOWN} 秒冷却`], [fighter.ultimate, 'U', '满能量']];
     ui.panel.classList.add('is-roster');
     showPanel('FIGHTER ARCHIVE', '角色档案', `
       <div style="--dossier-accent:${fighter.color}">
@@ -182,7 +194,7 @@
     const fighter = fighters.find((entry) => entry.id === profile.selected);
     const keyboard = [
       ['<kbd>A</kbd><kbd>D</kbd>', '移动（也可用方向键）'], ['<kbd>SPACE</kbd>', '跳跃'],
-      ['<kbd>J</kbd>', '连续轻按接三段连击'], ['<kbd>K</kbd>', `技能 · ${fighter.skill.name}`],
+      ['<kbd>J</kbd>', '连续轻按接三段连击'], ['<kbd>K</kbd>', `技能 · ${fighter.skill.name} · ${SKILL_COOLDOWN} 秒冷却`],
       ['<kbd>L</kbd>', '无敌闪避'], ['<kbd>I</kbd>', '格挡 / 精准弹反'],
       ['<kbd>U</kbd>', `奥义 · ${fighter.ultimate.name}`], ['<kbd>ESC</kbd>', '暂停'],
     ];
@@ -206,6 +218,23 @@
     saveProfile();
   }
 
+  function resetToInitialProfile() {
+    Object.assign(profile, initialProfile());
+    updateSoundButton();
+    returnToTitle();
+  }
+
+  function requestProfileReset() {
+    if (mode !== 'title') return;
+    showPanel('RESET SAVE', '归零存档？', '<p>四名斗士的续关记录、周目进度和最高积分将全部清空，选角与音效将恢复初始设置。</p>', [
+      { label: '保留存档', primary: true, run: () => closePanel(true) },
+      { label: '确认归零', run: () => {
+        try { localStorage.removeItem(SAVE_KEY); } catch { /* The in-memory save is still reset. */ }
+        resetToInitialProfile();
+      } },
+    ], () => ui.resetButton.focus());
+  }
+
   function begin(cycle, stage, score = 0, hp) {
     closePanel();
     wakeAudio();
@@ -215,6 +244,7 @@
     ui.titleScreen.hidden = true;
     ui.gameScreen.hidden = false;
     ui.rosterButton.hidden = true;
+    ui.resetButton.hidden = true;
     endingAt = 0;
     hudStage = null;
     energyWasFull = false;
@@ -228,6 +258,7 @@
     accumulator = 0;
     nextBeat = 0;
     beat = 0;
+    bossMusic = false;
     updateHud(state);
     renderer.render(state, 0, state.time);
     window.scrollTo(0, 0);
@@ -248,6 +279,7 @@
     ui.gameScreen.hidden = true;
     ui.titleScreen.hidden = false;
     ui.rosterButton.hidden = false;
+    ui.resetButton.hidden = false;
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     updateTitle();
     ui.startButton.focus();
@@ -284,7 +316,7 @@
       showBanner(`STAGE ${ordinal(detail.stage)} · ${cycleInfo(state.cycle).en}`, detail.level.name, detail.level.brief, 2.55);
     }
     if (type === 'boss' && detail.phase === 1) showBanner('TARGET ACQUIRED', detail.enemy.name, detail.enemy.config?.epithet || '首领出现 · 留意攻击预警', 2.15);
-    if (type === 'boss' && detail.phase === 2) showBanner('OVERDRIVE', '首领进入过载', '攻击节奏加快', 1.55);
+    if (type === 'boss' && detail.phase === 2) showBanner('OVERDRIVE', '首领进入过载', '留意变招与二段攻击', 1.55);
     if (type === 'parry') showBanner('PERFECT GUARD', '精准弹反', '能量回充', .8);
     if (type === 'ultimate') showBanner('OVERDRIVE', detail.ability.name, state.player.fighter.en, .9);
     if (type === 'pickup' && detail.amount > 0) pickupNotice = {
@@ -351,12 +383,22 @@
       ui.hudName.textContent = player.fighter.name;
       ui.hudIcon.style.setProperty('--fighter', player.fighter.color);
       ui.hudIcon.innerHTML = icon(player.fighter.id);
+      ui.hudSkill.style.setProperty('--fighter', player.fighter.color);
+      ui.hudSkillGlyph.innerHTML = icon(`skill-${player.fighter.id}`);
+      ui.hudSkillName.textContent = player.fighter.skill.name;
       ui.combatSkill.innerHTML = `<kbd>K</kbd> ${player.fighter.skill.name} · ${player.fighter.skill.cost} 能量`;
       ui.combatUltimate.innerHTML = `<kbd>U</kbd> ${player.fighter.ultimate.name}`;
     }
     ui.hudHpText.textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
     ui.hudHp.style.transform = `scaleX(${Math.max(0, player.hp / player.maxHp)})`;
     ui.hudEnergy.style.transform = `scaleX(${player.energy / player.maxEnergy})`;
+    const remaining = Math.max(0, player.skillCooldown || 0);
+    const energyAvailable = player.energy >= player.fighter.skill.cost;
+    const skillStatus = remaining > 0 ? `${(Math.ceil(remaining * 10) / 10).toFixed(1)}s` : energyAvailable ? '就绪' : '能量不足';
+    ui.hudSkill.style.setProperty('--cooldown-progress', Math.min(1, remaining / SKILL_COOLDOWN));
+    ui.hudSkill.classList.toggle('is-cooling', remaining > 0);
+    ui.hudSkill.classList.toggle('is-empty', !energyAvailable && remaining === 0);
+    if (ui.hudSkillCd.textContent !== skillStatus) ui.hudSkillCd.textContent = skillStatus;
     const energyFull = player.energy >= player.maxEnergy;
     ui.hudEnergy.parentElement.classList.toggle('is-full', energyFull);
     ui.hudReady.hidden = !energyFull;
@@ -475,13 +517,13 @@
     oscillator.stop(t + duration + .012);
   }
 
-  function impactNoise(frequency, duration, volume, resonance = .8) {
+  function impactNoise(frequency, duration, volume, resonance = .8, offset = 0) {
     if (!impactBuffer) {
       impactBuffer = audioContext.createBuffer(1, Math.ceil(audioContext.sampleRate * .22), audioContext.sampleRate);
       const samples = impactBuffer.getChannelData(0);
       for (let index = 0; index < samples.length; index += 1) samples[index] = Math.random() * 2 - 1;
     }
-    const start = audioContext.currentTime;
+    const start = audioContext.currentTime + offset;
     const noise = audioContext.createBufferSource();
     const filter = audioContext.createBiquadFilter();
     const envelope = audioContext.createGain();
@@ -552,15 +594,34 @@
   function soundtrack(state) {
     if (!profile.sound || audioContext?.state !== 'running') return;
     const now = audioContext.currentTime;
+    const boss = state.boss?.hp > 0 ? state.boss : null;
+    if (Boolean(boss) !== bossMusic) {
+      bossMusic = Boolean(boss);
+      beat = 0;
+      nextBeat = now + .02;
+    }
     if (nextBeat < now - .1) nextBeat = now + .015;
     if (nextBeat > now + .035) return;
     const offset = Math.max(0, nextBeat - now);
-    const note = [55, 55, 65.4, 49, 55, 73.4, 65.4, 49][beat % 8] * (1 + state.stage * .049);
-    tone(note, note * .88, .19, .18, 'triangle', offset);
-    if (beat % 2 === 0) tone(132, 34, .15, .20, 'sine', offset);
-    if (beat % 4 === 1) tone(note * 6, note * 6.01, .27, .075, 'triangle', offset);
+    if (boss) {
+      const overdrive = boss.phase === 2;
+      const note = BOSS_BASS[beat % BOSS_BASS.length] * 2 ** (BOSS_TRANSPOSE[state.stage] / 12);
+      const lead = note * 4 * 2 ** (BOSS_ARP[beat % BOSS_ARP.length] / 12);
+      tone(note, note * .98, .135, .16, 'sawtooth', offset);
+      tone(note / 2, note / 2.03, .13, .19, 'sine', offset);
+      if (beat % 4 === 0) tone(155, 32, .15, .33, 'sine', offset);
+      impactNoise(beat % 4 === 2 ? 2400 : 6800, beat % 4 === 2 ? .082 : .035, beat % 4 === 2 ? .24 : .10, .8, offset);
+      if (beat % 2 === 1 || overdrive) tone(lead, lead * .984, .105, overdrive ? .115 : .085, 'triangle', offset);
+      if (beat % 8 === 4) tone(note * 3, note * 3.03, .23, .075, 'square', offset);
+      nextBeat += overdrive ? .15 : .168;
+    } else {
+      const note = STAGE_BASS[beat % STAGE_BASS.length] * (1 + state.stage * .049);
+      tone(note, note * .88, .19, .18, 'triangle', offset);
+      if (beat % 2 === 0) tone(132, 34, .15, .20, 'sine', offset);
+      if (beat % 4 === 1) tone(note * 6, note * 6.01, .27, .075, 'triangle', offset);
+      nextBeat += .24;
+    }
     beat += 1;
-    nextBeat += state.boss?.hp > 0 ? .205 : .24;
   }
 
   ui.startButton.addEventListener('click', startSelected);
@@ -569,6 +630,7 @@
     { label: '返回', run: () => closePanel(true) },
   ]));
   ui.helpButton.addEventListener('click', showHelp);
+  ui.resetButton.addEventListener('click', requestProfileReset);
   ui.rosterButton.addEventListener('click', () => showRoleArchive());
   ui.mapButton.addEventListener('click', showMap);
   ui.homeButton.addEventListener('click', () => { if (mode === 'game') pause(); });
@@ -605,6 +667,9 @@
     } else if (!event.repeat) pressed.add(action);
   });
   window.addEventListener('keyup', (event) => heldKeys.delete(event.code));
+  window.addEventListener('storage', (event) => {
+    if (event.key === SAVE_KEY && event.newValue === null) resetToInitialProfile();
+  });
   window.addEventListener('blur', releaseInputs);
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 

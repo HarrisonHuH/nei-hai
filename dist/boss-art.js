@@ -23,9 +23,13 @@
     mirrorStep: 'mirror', glassRain: 'glass', gravityPalm: 'vortex', shockwave: 'wave',
     laserGrid: 'grid', corePulse: 'pulse', charge: 'rush', leap: 'jump',
     sweep: 'cleave', burst: 'implosion',
+    anchorHook: 'hook', abyssFlood: 'flood', ricochet: 'rebound', railSalvo: 'salvo',
+    prismCross: 'prism', mirrorEcho: 'echo', orbitWell: 'well', skyAxe: 'meteor',
+    nullLattice: 'lattice', eventHorizon: 'horizon',
   };
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const smooth = (value) => value * value * (3 - 2 * value);
 
   function poly(ctx, points, fill, stroke, weight = 1) {
     ctx.beginPath();
@@ -104,6 +108,108 @@
     ctx.restore();
   }
 
+  function arc(ctx, x, y, rx, ry, start, end, color, weight = 1, tilt = 0) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), tilt, start, end);
+    paint(ctx, null, color, weight);
+  }
+
+  function diamond(ctx, x, y, w, h, fill, stroke) {
+    poly(ctx, [[x, y - h], [x + w, y], [x, y + h], [x - w, y]], fill, stroke, 1.2);
+  }
+
+  function fracture(ctx, x, y, distance, height, color, index = 0) {
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let i = 1; i <= 6; i++) {
+      const drift = Math.sin(i * 2.54 + index * 3.14) * distance * 0.11;
+      ctx.lineTo(x + distance * i / 6 + drift, y + height * i / 6 + Math.sin(i * 2.1 + index) * 8);
+    }
+    paint(ctx, null, color, 1.45);
+  }
+
+  function sequence(ctx, cue, { ground, stage, time, reduced }) {
+    const [primary, secondary] = HUES[stage] || HUES[0];
+    const progress = 1 - clamp(cue.life / cue.duration, 0, 1);
+    const rise = smooth(clamp(progress / 0.19, 0, 1));
+    const fade = 1 - smooth(clamp((progress - 0.3) / 0.7, 0, 1));
+    const intensity = cue.kind === 'cast' ? 0.34 : 0.78;
+    const origin = cue.x;
+    ctx.save();
+    ctx.globalAlpha *= rise * fade * intensity * (reduced ? 0.48 : 1);
+    ctx.translate(origin, ground);
+    if (cue.kind === 'cast') {
+      const castColor = cue.color || primary;
+      for (const target of cue.targets || []) {
+        const shift = target - origin;
+        ellipse(ctx, shift, 3, 37 + progress * 39, 4 + progress * 3, castColor + '43');
+        light(ctx, shift, 5, 77, castColor, 0.22);
+      }
+      const radius = (cue.attackKind === 'eventHorizon' ? 85 : 58) + progress * 106;
+      arc(ctx, 0, -9, radius, 12, 0.12, Math.PI - 0.12, castColor, 1.4);
+      ctx.restore();
+      return;
+    }
+    const overdrive = cue.kind === 'overdrive';
+    const speed = 0.28 + progress * 0.82;
+    const radius = (overdrive ? 229 : 179) * speed;
+    light(ctx, 0, -68, 260, primary, 0.32);
+    ellipse(ctx, 0, 1, 113 + radius, 11 + progress * 7, primary + '38');
+    if (stage === 0) {
+      for (let i = 0; i < 4; i++) {
+        const r = radius + 12 + i * 23;
+        arc(ctx, 0, -5 + i * 4, r, r * 0.15, Math.PI * 0.06, Math.PI * 0.94, i % 2 ? secondary : primary, 1.8);
+        arc(ctx, 0, -12 - i * 12, r * 0.92, r * 0.54, Math.PI * 1.12, Math.PI * 1.88, primary + '84', 1.4);
+        for (const side of [-1, 1]) {
+          const x = side * (113 + i * 26) * speed;
+          const lift = 64 + Math.sin(time * 2.2 + i) * 14 + i * 10;
+          fracture(ctx, x, 1, side * (35 + i * 5), -lift, secondary + 'cc', i);
+        }
+      }
+    } else if (stage === 1) {
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 7; i++) {
+          const x = side * (i + 2) * radius * 0.23;
+          const y = -10 + i * 1.3;
+          segment(ctx, x * 0.76, y, x, y - 5, i % 2 ? primary : secondary, 2 + fade);
+          diamond(ctx, x, -43 - (7 - i) * 12 * speed, 5, 11, primary + '91', secondary);
+        }
+        fracture(ctx, 0, -4, side * radius * 1.8, 7, secondary, side);
+      }
+    } else if (stage === 2) {
+      for (let i = 0; i < 9; i++) {
+        const angle = i * TAU / 9 + progress * 0.8;
+        const x = Math.cos(angle) * (radius + 66);
+        const y = -128 + Math.sin(angle) * (radius * 0.7 + 47);
+        poly(ctx, [[x, y - 22], [x + 14, y + 8], [x - 9, y + 17]], primary + '39', i % 2 ? primary : secondary, 1.55);
+        segment(ctx, x, y - 22, x + 3, y + 3, WHITE + '95', 0.9);
+      }
+      arc(ctx, 0, -139, radius + 62, radius * 0.56 + 21, 0.07, TAU - 0.23, secondary, 1.4, -0.21);
+    } else if (stage === 3) {
+      for (let i = 0; i < 4; i++) {
+        const y = -21 - (i + 1) * 31 - progress * 39;
+        const ring = radius * (1.15 - i * 0.18) + 32;
+        arc(ctx, 0, y, ring, 10 + ring * 0.11, 0, TAU, i % 2 ? secondary : primary, 1.6);
+        if (i < 3) segment(ctx, ring * 0.9, y, ring * 0.79, y - 32, WHITE + '7a', 1);
+      }
+      segment(ctx, 0, -20, 0, -262, secondary + '5c', 1.4);
+    } else {
+      const aperture = radius * 0.77 + 28;
+      ctx.translate(0, -169);
+      ellipse(ctx, 0, 0, aperture, aperture * 0.72, '#080413ad', primary + 'b5', 1.35);
+      for (let i = 0; i < 3; i++) {
+        arc(ctx, 0, 0, aperture + 24 * i, aperture * (0.32 + 0.11 * i), 0.17, TAU - 0.1, i % 2 ? secondary : primary, 1.45, 0.31 * (i - 1));
+      }
+      for (let i = 0; i < 12; i++) {
+        const a = i * TAU / 12 + progress * 0.17;
+        const x = Math.cos(a) * (aperture + 28);
+        const y = Math.sin(a) * (aperture * 0.73 + 18);
+        segment(ctx, x, y, x * 1.25, y * 1.28, i % 2 ? primary : secondary, 1.55);
+      }
+    }
+    ctx.restore();
+  }
+
   function tentacle(ctx, x, y, reach, rise, bend, width, skin, rim, veins) {
     const midX = x + reach * 0.54;
     const midY = y + 42 + bend;
@@ -132,8 +238,9 @@
     for (let i = 0; i < 6; i++) {
       const sway = Math.sin(time * 2.7 + i * 1.12) * 11;
       const spread = i < 3 ? -1 : 1;
-      const length = 49 + (i % 3) * 17 + (spread > 0 ? push * 24 + peak * (pattern === 'chainSweep' ? 49 : 16) : 0);
-      const tighten = pattern === 'anchorSlam' && i === 5 ? peak * 82 : 0;
+      const extended = pattern === 'chainSweep' || pattern === 'anchorHook';
+      const length = 49 + (i % 3) * 17 + (spread > 0 ? push * 24 + peak * (extended ? 49 : 16) : 0);
+      const tighten = (pattern === 'anchorSlam' || pattern === 'anchorHook') && i === 5 ? peak * 82 : 0;
       tentacle(ctx, (i - 2.5) * 17, -77 + (i % 3) * 2, spread * length, 51 + (i % 3) * 7 + sway - tighten, 6 + sway * 0.47, 20 - (i % 3) * 2, flesh, primary + 'aa', i % 2 ? secondary : primary);
     }
     ctx.beginPath();
@@ -193,7 +300,7 @@
     ctx.translate(33 + push * 23, -86 - peak * 10 + Math.sin(time * 4) * 3);
     ctx.rotate(-0.17 - peak * 0.13);
     const rx = 43 + peak * 9;
-    const ry = 43 + peak * (pattern === 'highNoon' ? -14 : 12);
+    const ry = 43 + peak * (pattern === 'highNoon' || pattern === 'railSalvo' ? -14 : 12);
     ellipse(ctx, 0, 0, rx + 8, ry + 7, grad(ctx, -55, 50, '#77434d'), primary, 2.75);
     ellipse(ctx, 4, 0, rx - 7, ry - 8, '#0d0a15', secondary, 2);
     ellipse(ctx, 7, 0, rx - 13, ry - 14, '#261026', primary + 'b6', 1.3);
@@ -220,7 +327,8 @@
     ctx.translate(0, y);
     light(ctx, 0, 0, 140, secondary, 0.16 + peak * 0.14);
     for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * TAU + Math.sin(time * 1.32) * 0.12 + (pattern === 'glassRain' ? peak * 0.8 : 0);
+      const throwShards = pattern === 'glassRain' || pattern === 'prismCross';
+      const a = (i / 6) * TAU + Math.sin(time * 1.32) * 0.12 + (throwShards ? peak * 0.8 : 0);
       const lift = Math.sin(time * 2.6 + i) * 8;
       ctx.save();
       ctx.rotate(a);
@@ -246,9 +354,9 @@
   }
 
   function cocoon(ctx, frame) {
-    const { time, peak, push, primary, secondary, phase, shell } = frame;
+    const { time, peak, push, primary, secondary, phase, shell, pattern } = frame;
     const y = -102 + Math.sin(time * 3.16) * 6;
-    const aperture = 17 + peak * 48 + push * 35;
+    const aperture = 17 + peak * (pattern === 'orbitWell' ? 68 : 48) + push * 35;
     ctx.save();
     ctx.translate(0, y);
     light(ctx, 0, -1, 155, primary, 0.17 + peak * 0.25);
@@ -288,9 +396,9 @@
   }
 
   function singularity(ctx, frame) {
-    const { time, peak, push, primary, secondary, shell, phase } = frame;
+    const { time, peak, push, primary, secondary, shell, phase, pattern } = frame;
     const y = -116 + Math.sin(time * 2.2) * 7;
-    const outside = 73 + peak * 10;
+    const outside = 73 + peak * (pattern === 'eventHorizon' ? 23 : 10);
     const flare = phase > 1 ? 24 : 0;
     ctx.save();
     ctx.translate(0, y);
@@ -328,7 +436,7 @@
 
   const silhouettes = [kraken, worm, mirror, cocoon, singularity];
 
-  function draw(ctx, enemy, { ground, stage, time }) {
+  function draw(ctx, enemy, { ground, stage, time, entrance, reduced }) {
     const [primary, secondary, shell] = HUES[stage] || HUES[0];
     const framing = FRAMES[stage] || FRAMES[0];
     const elapsed = 1 - clamp(enemy.actionTime / (enemy.actionDuration || 1), 0, 1);
@@ -345,8 +453,27 @@
     ellipse(ctx, center, ground + 3, shadow, 10.5, '#050414c7');
     ellipse(ctx, center, ground + 6, shadow * 0.77, 5.5, primary + '21');
     light(ctx, center, ground, shadow * 0.82, primary, 0.2 + peak * 0.16);
+    if (enemy.arc && !reduced) {
+      const path = enemy.arc;
+      const at = clamp(path.elapsed / path.duration, 0, 1);
+      for (let i = 1; i <= 5; i++) {
+        const behind = Math.max(0, at - i * 0.065);
+        const x = path.from + (path.to - path.from) * behind;
+        const y = ground - 151 * Math.sin(behind * Math.PI);
+        ctx.save();
+        ctx.globalAlpha *= 0.33 * (1 - i / 6);
+        arc(ctx, x, y - 86, 79 - i * 8, 16 + i * 5, 0.19, TAU - 0.44, secondary, 1.9, -i * 0.11);
+        ctx.restore();
+      }
+    }
     ctx.translate(enemy.x, enemy.y);
     ctx.scale(facing * framing.x, framing.y);
+    if (entrance) {
+      const reveal = smooth(clamp((1 - entrance.life / entrance.duration) * 2.65, 0, 1));
+      ctx.translate(0, (stage < 2 ? 37 : -42) * (1 - reveal));
+      ctx.scale(0.83 + reveal * 0.17, 0.89 + reveal * 0.11);
+      ctx.globalAlpha *= 0.57 + reveal * 0.43;
+    }
     if (fallen) {
       ctx.translate(0, elapsed * 26);
       ctx.rotate(-elapsed * 0.72);
@@ -356,13 +483,19 @@
       light(ctx, 0, -91, 102, WHITE, Math.min(enemy.hitFlash * 2, 0.31));
     }
     const pattern = enemy.telegraph?.kind || enemy.attackKind;
+    if (peak > 0) {
+      ctx.translate(-peak * 8, stage < 2 ? peak * 7 : -peak * 8);
+      ctx.scale(1 - peak * 0.064, 1 + peak * 0.063);
+    } else if (attack) {
+      ctx.translate(push * 7, 0);
+    }
     const frame = { time, phase: enemy.phase, action: enemy.action, pattern, peak, push, primary, secondary, shell };
     (silhouettes[stage] || silhouettes[0])(ctx, frame);
     ctx.restore();
   }
 
   function column(ctx, x, ground, half, color, progress, pattern) {
-    const h = pattern === 'grid' ? 238 : 185;
+    const h = pattern === 'lattice' ? ground : pattern === 'grid' ? 238 : 185;
     const fill = ctx.createLinearGradient(0, ground - h, 0, ground + 10);
     fill.addColorStop(0, 'transparent');
     fill.addColorStop(1, color + '83');
@@ -374,6 +507,45 @@
     segment(ctx, left, ground + 10, left + half * 2 * progress, ground + 10, color, 2.5);
     poly(ctx, [[x - 9, ground - h + 7], [x, ground - h + 21], [x + 9, ground - h + 7], [x, ground - h + 25]], color, color, 1);
     ellipse(ctx, x, ground + 1, half, 7, null, color, 1.25);
+  }
+
+  function stagedMark(ctx, x, ground, half, color, progress, pattern, time) {
+    if (['glass', 'grid', 'lattice'].includes(pattern)) {
+      column(ctx, x, ground, half, color, progress, pattern);
+      if (pattern === 'lattice') {
+        for (const side of [-1, 1]) {
+          const edge = x + side * half;
+          segment(ctx, edge, 15, edge, ground + 8, color + '72', 1.2);
+          for (let y = 82; y < ground; y += 84) {
+            segment(ctx, edge, y - 11, edge - 14 * side, y, color + '9e', 1.7);
+          }
+        }
+      }
+      return;
+    }
+    groundTarget(ctx, x, ground, half, color, progress, pattern === 'well' ? 'vortex' : pattern, time);
+    if (pattern === 'well') {
+      const lift = ground - 53;
+      const radius = 13 + progress * 12;
+      light(ctx, x, lift, 48 + progress * 27, color, 0.44);
+      ellipse(ctx, x, lift, radius, radius * 0.86, VOID, color, 1.9);
+      arc(ctx, x, lift, radius * 1.75, radius * 0.46, 0.05, TAU - 0.1, WHITE + 'ce', 1.5, -0.35);
+    } else if (pattern === 'flood') {
+      for (let i = 0; i < 3; i++) {
+        const width = half * (0.32 + i * 0.22);
+        arc(ctx, x, ground - 6 - i * 7, width, 4 + i * 3, Math.PI * 1.12, Math.PI * 1.88, color + 'cb', 1.22);
+      }
+    } else if (pattern === 'echo') {
+      ctx.save();
+      ctx.globalAlpha *= 0.43 + progress * 0.34;
+      diamond(ctx, x, ground - 48, half * 0.31, 25, color + '36', color);
+      segment(ctx, x - half * 0.43, ground - 22, x + half * 0.43, ground - 72, WHITE, 1.34);
+      ctx.restore();
+    } else if (pattern === 'meteor') {
+      const y = ground - 112;
+      diamond(ctx, x, y, 14, 45, color + '4e', color);
+      segment(ctx, x, y + 11, x, ground - 23, WHITE + 'a0', 1.2);
+    }
   }
 
   function groundTarget(ctx, x, ground, half, color, progress, pattern, time) {
@@ -407,7 +579,7 @@
     ctx.restore();
   }
 
-  function telegraph(ctx, enemy, ground, time, stage) {
+  function telegraph(ctx, enemy, ground, time, stage, arena) {
     const tell = enemy.telegraph;
     const pattern = PATTERNS[tell?.kind];
     if (!pattern || enemy.kind !== 'boss' || enemy.action !== 'windup') return false;
@@ -419,9 +591,68 @@
     const targets = tell.targets?.length > 0 ? tell.targets : [x];
     const range = tell.range || 460;
     const direction = facing === 1 ? 0 : Math.PI;
+    const origin = (enemy.hurtbox?.radius || 55) * 0.64;
     ctx.save();
-    if (pattern === 'glass' || pattern === 'grid') {
-      for (const target of targets) column(ctx, target, ground, half, color, progress, pattern);
+    if (['glass', 'grid', 'lattice', 'flood', 'echo', 'well', 'meteor'].includes(pattern)) {
+      for (let i = 0; i < targets.length; i++) {
+        stagedMark(ctx, targets[i], ground, half, color, progress, pattern, time);
+        if (pattern === 'flood' || pattern === 'echo') {
+          for (let slot = 0; slot <= i; slot++) {
+            const x = targets[i] + (slot - i / 2) * 8;
+            ellipse(ctx, x, ground + 20, 2, 2, color, null);
+          }
+        }
+      }
+      if (pattern === 'meteor') {
+        const destination = Number.isFinite(tell.destination) ? tell.destination : targets[0];
+        ctx.beginPath();
+        ctx.moveTo(enemy.x, ground - 53);
+        ctx.quadraticCurveTo((enemy.x + destination) * 0.5, ground - 290, destination, ground - 47);
+        ctx.setLineDash([13, 9]);
+        paint(ctx, null, color + 'cb', 2);
+        ctx.setLineDash([]);
+      }
+      if (pattern === 'lattice' && targets.length === 2) {
+        const left = Math.min(...targets) + half + 2;
+        const right = Math.max(...targets) - half - 2;
+        if (right > left) {
+          segment(ctx, left, ground + 12, right, ground + 12, '#7affd5a1', 2);
+          segment(ctx, left, ground + 4, left, ground + 12, '#7affd5a1', 1.2);
+          segment(ctx, right, ground + 4, right, ground + 12, '#7affd5a1', 1.2);
+        }
+      }
+    } else if (pattern === 'prism') {
+      const y = ground - (tell.lanes?.[0]?.height || 30);
+      const meet = (targets[0] + targets[targets.length - 1]) * 0.5;
+      for (const emitter of targets) {
+        const side = emitter < meet ? 1 : -1;
+        ray(ctx, emitter, y, Math.abs(emitter - meet) * 2, side === 1 ? 0 : Math.PI, color, progress, 1.65);
+        diamond(ctx, emitter, y, 12, 21, color + '55', WHITE + 'c8');
+        ellipse(ctx, emitter, ground + 2, 23, 5, color + '3a', color, 1);
+        light(ctx, emitter, y, 38, color, 0.25 + progress * 0.17);
+      }
+    } else if (pattern === 'hook' || pattern === 'rebound' || pattern === 'salvo' || pattern === 'horizon') {
+      const fallbackHeight = { hook: 27, rebound: 49, salvo: 22, horizon: 23 }[pattern];
+      const lanes = tell.lanes?.length ? tell.lanes : [{ height: fallbackHeight }];
+      for (const lane of lanes) {
+        const side = facing * (lane.side || 1);
+        const y = ground - lane.height;
+        const start = enemy.x + side * origin;
+        const angle = Math.atan2((lane.lift || 0) / (lane.speed || 1), side);
+        const edge = side === 1 ? arena?.right - 18 : arena?.left + 18;
+        const distance = Number.isFinite(edge) ? Math.abs(start - edge) : Infinity;
+        const laneLength = pattern === 'horizon' ? Math.min(lane.returnAfter || range, distance) : (lane.travelRange || range);
+        const reachesEdge = pattern === 'rebound' && distance < laneLength;
+        ray(ctx, start, y, reachesEdge ? Math.abs(start - edge) : laneLength, angle, color, progress, pattern === 'hook' ? 3.2 : 2);
+        light(ctx, start, y, 30, color, 0.27 + progress * 0.24);
+        if (reachesEdge) {
+          diamond(ctx, edge, y, 9, 15, color + '62', WHITE + 'a8');
+          ray(ctx, edge, y - 4, Math.min(220, laneLength - distance), side === 1 ? Math.PI : 0, color, progress, 1.25);
+        } else if (pattern === 'hook' || pattern === 'horizon') {
+          const marker = start + side * laneLength * (pattern === 'horizon' ? 1 : 0.45 + progress * 0.14);
+          diamond(ctx, marker, y, 7, 4.5, color, WHITE + '98');
+        }
+      }
     } else if (pattern === 'cleave' || pattern === 'implosion') {
       const targetX = pattern === 'cleave' ? enemy.x + facing * range * 0.42 : enemy.x;
       groundTarget(ctx, targetX, ground, pattern === 'cleave' ? range * 0.57 : range, color, progress, 'vortex', time);
@@ -450,19 +681,19 @@
       light(ctx, enemy.x + facing * 28, y, 43, color, 0.35 + progress * 0.47);
       if (pattern === 'fan') {
         for (const slope of [-175 / 535, 0, 115 / 550]) {
-          ray(ctx, enemy.x + facing * 35, y, range, Math.atan2(slope, facing), color, progress);
+          ray(ctx, enemy.x + facing * origin, y, range, Math.atan2(slope, facing), color, progress);
         }
       } else {
-        ray(ctx, enemy.x + facing * 35, y, range, direction, color, progress, 3.1);
+        ray(ctx, enemy.x + facing * origin, y, range, direction, color, progress, 3.1);
       }
     } else if (pattern === 'pulse') {
       for (const height of [117, 23]) {
-        ray(ctx, enemy.x + facing * 35, ground - height, range, direction, color, progress, 2.15);
+        ray(ctx, enemy.x + facing * origin, ground - height, range, direction, color, progress, 2.15);
       }
     } else {
       const y = ground - (pattern === 'chain' ? 20 : 21);
-      ray(ctx, enemy.x + facing * 35, y, range, direction, color, progress, 2.7);
-      if (pattern === 'wave') ray(ctx, enemy.x - facing * 35, y, range, direction + Math.PI, color, progress, 2.7);
+      ray(ctx, enemy.x + facing * origin, y, range, direction, color, progress, 2.7);
+      if (pattern === 'wave') ray(ctx, enemy.x - facing * origin, y, range, direction + Math.PI, color, progress, 2.7);
     }
     const framing = FRAMES[stage] || FRAMES[0];
     const marker = enemy.y - framing.crown * framing.y - 24;
@@ -474,56 +705,126 @@
     return true;
   }
 
-  function energyColumn(ctx, x, y, half, opacity, color, time, pattern) {
-    const h = pattern === 'grid' ? 620 : 345;
+  function energyColumn(ctx, x, y, half, opacity, color, time, pattern, reduced) {
+    const wide = pattern === 'lattice';
+    const h = wide || pattern === 'grid' ? 620 : 345;
     const width = Math.max(5, half * (0.68 + opacity * 0.32));
     const paint = ctx.createLinearGradient(x - width, 0, x + width, 0);
     paint.addColorStop(0, 'transparent');
     paint.addColorStop(0.28, color + '80');
-    paint.addColorStop(0.5, WHITE);
+    paint.addColorStop(0.5, wide ? color + 'bb' : WHITE);
     paint.addColorStop(0.72, color + '80');
     paint.addColorStop(1, 'transparent');
     ctx.save();
-    ctx.globalAlpha *= opacity * 0.88;
+    ctx.globalAlpha *= opacity * (wide ? 0.57 : 0.88) * (reduced ? 0.63 : 1);
     poly(ctx, [[x - width * 0.91, y - h], [x + width, y - h], [x + width * 0.74, y + 12], [x - width * 0.77, y + 12]], paint);
+    if (wide) {
+      for (const offset of [-0.64, -0.28, 0.29, 0.67]) {
+        const beam = x + offset * width;
+        segment(ctx, beam + offset * 10, y - h, beam, y + 12, WHITE + 'd5', 1.5 + opacity * 1.3);
+      }
+    }
     ellipse(ctx, x, y + 8, width, 11, color + '79', WHITE, 1.4);
     light(ctx, x, y - 23, width * 2, color, 0.57);
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < (reduced ? 3 : 9); i++) {
       const jitter = Math.sin(i + time * 17) * width * 0.64;
       const tip = y - 19 - ((i * 89 + time * 382) % h);
-      const diamond = pattern === 'grid' ? 7 : 12;
-      poly(ctx, [[x + jitter, tip - diamond], [x + jitter + 3.2, tip + diamond], [x + jitter, tip + diamond * 1.4], [x + jitter - 3.2, tip + diamond]], i % 2 ? WHITE : color);
+      const shard = pattern === 'glass' ? 12 : 7;
+      poly(ctx, [[x + jitter, tip - shard], [x + jitter + 3.2, tip + shard], [x + jitter, tip + shard * 1.4], [x + jitter - 3.2, tip + shard]], i % 2 ? WHITE : color);
     }
     ctx.restore();
   }
 
-  function hazard(ctx, area, ground) {
-    if (area.kind !== 'laserGrid') return false;
+  function hazard(ctx, area, ground, time, reduced) {
+    const pattern = PATTERNS[area.kind];
+    if (!['grid', 'lattice', 'flood', 'echo', 'well', 'meteor'].includes(pattern)) return false;
     const life = clamp(area.life / (area.maxLife || 1), 0, 1);
     const color = area.color || '#ff6db0';
     ctx.save();
     if (!area.active) {
-      column(ctx, area.x, area.y || ground, area.width || area.range || 40, color, 1 - life, 'grid');
+      stagedMark(ctx, area.x, area.y || ground, area.width || area.range || 40, color, 1 - life, pattern, time);
+    } else if (pattern !== 'grid' && pattern !== 'lattice') {
+      ctx.globalAlpha *= life * (reduced ? 0.26 : 0.44);
+      ellipse(ctx, area.x, ground - 2, area.width || area.range || 40, 11, color + '42', color, 1.65);
     }
     ctx.restore();
     return true;
   }
 
-  function effect(ctx, fx, time) {
+  function stagedImpact(ctx, pattern, half, opacity, color, time, reduced) {
+    const progress = 1 - opacity;
+    const radius = half * (0.51 + progress * 0.58);
+    const accent = pattern === 'flood' ? '#63fff1' : WHITE;
+    light(ctx, 0, -12, half * 1.5, color, reduced ? 0.29 : 0.46);
+    arc(ctx, 0, 23, radius, radius * 0.19, 0, TAU, color, 2.4);
+    arc(ctx, 0, 22, radius * 0.73, radius * 0.095, 0, TAU, accent + '9e', 1.15);
+    if (pattern === 'flood') {
+      for (let i = 0; i < (reduced ? 3 : 6); i++) {
+        const x = (i - 2.5) * half * 0.29;
+        const lift = (48 + Math.sin(i * 0.79) * 67) * (0.42 + 0.58 * Math.sin(Math.PI * (0.09 + progress * 0.73)));
+        ctx.beginPath();
+        ctx.moveTo(x - 13, 27);
+        ctx.quadraticCurveTo(x - 10, -lift * 0.71, x * 0.83 + 9, -lift);
+        ctx.quadraticCurveTo(x + 22, -lift * 0.36, x + 14, 27);
+        paint(ctx, grad(ctx, -lift, 27, accent + 'af', color + '42'), i % 2 ? accent : color, 1.2);
+        const tip = -lift - 12 - progress * (13 + i * 3);
+        diamond(ctx, x + 8, tip, 2.8, 5 + i % 3, accent, null);
+      }
+    } else if (pattern === 'echo') {
+      for (const side of [-1, 1]) {
+        const rotation = side * (0.31 + progress * 0.25);
+        arc(ctx, 0, -12, half * (1.03 + progress * 0.29), half * 0.27, 0.2, Math.PI * 1.13, color, 3.7 * opacity + 1.3, rotation);
+        arc(ctx, 0, -14, half * 1.01, half * 0.23, 0.28, Math.PI * 0.95, WHITE, 1.35, rotation);
+      }
+      for (let i = 0; i < (reduced ? 3 : 6); i++) {
+        const x = (i - 2.5) * radius * 0.32;
+        const y = -14 - (Math.sin(i * 2.18) + 1.1) * 32;
+        poly(ctx, [[x - 8, y + 16], [x + 6, y - 18], [x + 12, y + 8]], color + '7f', WHITE + '95', 1);
+      }
+    } else if (pattern === 'well') {
+      const core = Math.max(4, radius * (0.62 - progress * 0.32));
+      ellipse(ctx, 0, -29, core, core * 0.85, '#100514d4', color, 2.3);
+      arc(ctx, 0, -29, core * 1.43, core * 0.43, 0, TAU, WHITE, 1.6, 0.21);
+      for (let i = 0; i < (reduced ? 2 : 6); i++) {
+        const phase = i * TAU / 6 + time * 1.8;
+        const r = (1 - progress * 0.37) * half * 0.91;
+        const px = Math.cos(phase) * r;
+        const py = -36 + Math.sin(phase) * r * 0.54;
+        segment(ctx, px, py, px * 0.55, py * 0.67 - 5, i % 2 ? color : WHITE, 1.25);
+        diamond(ctx, px, py, 3.5, 5.5, color, WHITE + 'a0');
+      }
+    } else {
+      const lift = (1 - progress * 0.79) * 158;
+      poly(ctx, [[-radius * 0.37, 19], [-11, -lift], [0, -lift - 36], [13, -lift], [radius * 0.35, 19]], grad(ctx, -lift - 36, 19, color + '44', color + 'c7'), color, 1.6);
+      segment(ctx, 0, -lift - 20, 0, 21, WHITE, 2.6 * opacity + 1);
+      for (const side of [-1, 1]) {
+        fracture(ctx, 0, 18, radius * side, 5 - progress * 17, WHITE + 'd0', side);
+        for (let i = 1; i <= (reduced ? 2 : 5); i++) {
+          const x = side * i * radius * 0.18;
+          const y = 9 - (1 - Math.abs(i - 2) * 0.16) * progress * 83;
+          segment(ctx, x, y, x + side * 11, y - 14, i % 2 ? color : WHITE, 1.4);
+        }
+      }
+    }
+  }
+
+  function effect(ctx, fx, time, reduced) {
     const pattern = PATTERNS[fx.pattern];
     if (!pattern) return false;
     const life = clamp(fx.life / (fx.maxLife || 1), 0, 1);
     const color = fx.color || '#ff6da4';
     const radius = (fx.size || 55) * (0.27 + (1 - life) * 0.64);
-    if (pattern === 'glass' || pattern === 'grid') {
-      energyColumn(ctx, fx.x, fx.y, fx.width || 38, life, color, time, pattern);
+    if (pattern === 'glass' || pattern === 'grid' || pattern === 'lattice') {
+      energyColumn(ctx, fx.x, fx.y, fx.width || 38, life, color, time, pattern, reduced);
       return true;
     }
     ctx.save();
     ctx.translate(fx.x, fx.y);
     ctx.scale(fx.facing || 1, 1);
-    ctx.globalAlpha *= life;
-    if (pattern === 'vortex' || pattern === 'implosion') {
+    ctx.globalAlpha *= life * (reduced ? 0.7 : 1);
+    if (['flood', 'echo', 'well', 'meteor'].includes(pattern)) {
+      stagedImpact(ctx, pattern, fx.width || 55, life, color, time, reduced);
+    } else if (pattern === 'vortex' || pattern === 'implosion') {
       light(ctx, 0, 0, radius * 1.16, color, 0.59);
       ctx.scale(1, 0.61);
       ritual(ctx, Math.max(8, radius), time * 1.7, color, 18);
@@ -562,19 +863,63 @@
     return true;
   }
 
-  function projectile(ctx, shot) {
+  function projectile(ctx, shot, time = 0) {
     const pattern = PATTERNS[shot.pattern];
     if (!pattern) return false;
     const color = shot.color || '#ffb776';
     const radius = shot.radius || 8;
     ctx.save();
     ctx.translate(shot.x, shot.y);
+    if (shot.delay > 0) {
+      ctx.globalAlpha *= 0.53;
+      const timing = clamp(1 - shot.delay * 1.6, 0, 1);
+      diamond(ctx, 0, 0, 4 + timing * 5, 6 + timing * 1.6, color + '63', color);
+      ctx.restore();
+      return true;
+    }
     ctx.rotate(Math.atan2(shot.vy || 0, shot.vx || 1));
     light(ctx, 0, 0, radius * 3.2, color, 0.58);
-    if (pattern === 'chain' || pattern === 'wave') {
+    if (pattern === 'hook') {
+      const span = shot.enemy && shot.source ? Math.min(300, Math.abs(shot.x - shot.source.x)) : radius * 5.5;
+      for (let x = 18; x < span; x += 13) {
+        const droop = 1.75 * Math.sin(x * 0.08 + time * 9);
+        arc(ctx, -x, droop, 7.4, 3.6, 0, TAU, x % 2 ? color + 'c0' : WHITE + '90', 1.1, 0.22);
+      }
+      poly(ctx, [[-radius * 2.2, 0], [radius * 0.2, -radius * 0.7], [radius * 1.26, -radius * 0.31], [radius * 1.2, radius * 0.31], [radius * 0.56, radius * 0.91], [-radius * 0.1, radius * 0.24]], color + 'b0', color, 1.6);
+      segment(ctx, -radius * 2, 0, radius, -radius * 0.24, WHITE, 1.8);
+    } else if (pattern === 'rebound') {
+      const bounce = shot.bounceRemaining === 0 && shot.enemy;
+      const trail = bounce ? '#f783a4' : color;
+      poly(ctx, [[-radius * 6, 0], [-radius, -radius * 0.76], [-radius * 0.4, -radius * 0.93], [radius * 0.75, -radius * 0.7], [radius * 1.1, -radius * 0.35], [radius * 0.65, radius * 0.51], [radius * 0.28, radius * 0.82], [-radius * 0.66, radius * 0.7]], trail + '7d', trail, 1.5);
+      eye(ctx, radius * 0.37, -radius * 0.23, radius * 0.38, radius * 0.21, WHITE, 0);
+      for (let i = 0; i < 3; i++) {
+        segment(ctx, -radius * (5.8 + i * 1.18), (i - 1) * 5, -radius * (2.2 + i * 1.36), (i - 1) * 5, trail + 'a4', 1.2);
+      }
+    } else if (pattern === 'salvo') {
+      const length = Math.abs(shot.vx) * 0.15;
+      poly(ctx, [[-length, 0], [-radius, -radius * 0.43], [radius, -radius * 0.51], [radius * 1.8, 0], [radius, radius * 0.51], [-radius, radius * 0.43]], color + 'af', color, 1.15);
+      segment(ctx, -length * 0.73, 0, radius * 1.5, 0, WHITE, 2.05);
+      for (const x of [-0.9, -2.45, -4.1]) ellipse(ctx, radius * x, 0, radius * 0.42, radius * 0.79, null, color + 'b0', 1.25);
+    } else if (pattern === 'prism') {
+      const shimmer = Math.sin(time * 16 + shot.x * 0.03) * radius * 0.35;
+      diamond(ctx, 0, 0, radius * 1.6, radius, color + 'aa', WHITE);
+      diamond(ctx, -radius * 2.4, shimmer, radius * 1.7, radius * 0.58, color + '42', color);
+      segment(ctx, -radius * 7.5, shimmer * 0.64, radius * 1.3, 0, WHITE + '98', 1.3);
+    } else if (pattern === 'horizon') {
+      const border = shot.returning ? WHITE : color;
+      ellipse(ctx, 0, 0, radius * 0.98, radius * 0.78, '#0b0822', border, 2.05);
+      arc(ctx, 0, 0, radius * 1.54, radius * 0.46, 0.15, TAU - 0.15, color, 1.6, -0.3);
+      for (let i = 1; i <= 4; i++) {
+        arc(ctx, -radius * i * 1.33, 0, radius * 0.64, radius * (0.85 - i * 0.14), -1.37, 1.37, color + 'b0', 1.35);
+      }
+      if (shot.returning) segment(ctx, -radius * 4.6, 0, -radius * 1.05, 0, WHITE + 'cd', 1.55);
+    } else if (pattern === 'chain' || pattern === 'wave') {
       poly(ctx, [[-radius * 2.8, radius * 0.55], [-radius * 0.2, -radius], [radius * 0.65, -radius * 0.7], [radius, radius * 0.39], [-radius * 0.73, radius * 0.7]], color + '81', color, 1.5);
       ellipse(ctx, 0, 0, radius * 0.69, radius * 0.41, color + '68', WHITE, 1.7);
       segment(ctx, -radius * 2.4, radius * 0.55, radius * 0.8, radius * 0.36, WHITE, 1.15);
+      for (let i = 1; i <= 3; i++) {
+        arc(ctx, -radius * i * 1.22, radius * 0.43, radius * (1.03 - i * 0.17), radius * 0.46, Math.PI * 1.06, Math.PI * 1.83, color + 'a4', 1.3, -0.04);
+      }
     } else {
       const tail = pattern === 'beam' ? 13 : 4.5;
       poly(ctx, [[-radius * tail, 0], [-radius * 0.1, -radius], [radius * 1.26, 0], [-radius * 0.1, radius]], color + '96', color, 1.2);
@@ -585,5 +930,5 @@
     return true;
   }
 
-  window.NeonBossArt = { draw, telegraph, hazard, effect, projectile };
+  window.NeonBossArt = { draw, sequence, telegraph, hazard, effect, projectile };
 })();
