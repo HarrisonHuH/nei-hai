@@ -2,7 +2,7 @@
 
 《逆海》是一款原创赛博朋克横版格斗游戏。每到午夜，黑潮就会重启临渊城。你将从锈雨船坞出发，穿过蚀日王座，追踪逃入天空之域的源信号。
 
-**[立即在线试玩](https://harrisonhuh.github.io/nei-hai-play/)** · 打开后点击「开始行动」。
+**[立即在线试玩](https://harrisonhuh.github.io/nei-hai/)** · 打开后点击「开始行动」。
 
 ![《逆海》的游戏封面插画](dist/hero.webp)
 
@@ -50,3 +50,7 @@ python -m http.server 8000 --bind 127.0.0.1 --directory dist
 | [`dist/game.js`](dist/game.js) | 游戏界面、输入、存档与 Web Audio 音效 |
 | [`dist/render.js`](dist/render.js) | Canvas 2D 战场与角色渲染 |
 | [`dist/city-map.js`](dist/city-map.js) | 交互式行动地图 |
+
+## 更新试玩站
+
+把游戏改动推送或合并到 `main` 后，GitHub Actions 会将 `dist/` 自动部署到 GitHub Pages。
