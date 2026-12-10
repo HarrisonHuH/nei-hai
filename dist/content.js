@@ -36,13 +36,13 @@
       id: 'cowboy', name: '荒轨', en: 'DEAD RAIL', role: '霓虹枪客',
       tagline: '末班车到站前，我收齐欠账。',
       bio: '废热铁路的最后一位护运员。磁轨左轮上刻着沿线每个被临渊城注销的站名。',
-      controlsTip: '面向目标点按 J，在中距离接三连射，第三枪可贯穿敌人。',
+      controlsTip: '拉开距离后面向目标点按 J，三段射击中第三枪射程最远并能贯穿敌人。',
       styleNotes: [
         '敌人还在普通射程外时，可以用跳轨弹抢先命中。',
         '把敌人引到同一侧再放无钟正午，让贯穿弹打中一整排。',
       ],
       color: '#ffc34c', secondary: '#ff7058',
-      stats: { hp: 106, speed: 295, damage: 12, range: 238 },
+      stats: { hp: 106, speed: 295, damage: 12, range: 344 },
       skill: { name: '跳轨弹', type: 'projectile', power: 34, range: 520, cost: 23, description: '射出一发飞得比普攻更远的磁轨弹，击退首个命中的敌人。' },
       ultimate: { name: '无钟正午', type: 'projectile', power: 94, range: 760, description: '蓄满左轮弹巢，以一发高能子弹贯穿前方成列的敌人。' },
       ratings: [3, 5, 3],
@@ -61,6 +61,54 @@
       skill: { name: '坠星寸劲', type: 'burst', power: 39, range: 168, cost: 26, description: '击出短程重力波，震开两侧的近身敌人。' },
       ultimate: { name: '空山震', type: 'burst', power: 85, range: 390, description: '将拳劲送向两侧，在比坠星寸劲更宽的范围内造成重击。' },
       ratings: [4, 4, 4],
+    },
+    {
+      id: 'dragon', name: '游龙', en: 'JADE DRAGON', role: '义体枪术家',
+      requiresCampaignClear: true,
+      tagline: '枪尖借风，破阵只需一步。',
+      bio: '悬空武馆的护城枪手，在熔炉停转后拾回了封存多年的青玉长枪。如今他守着临渊城重新升起的太阳。',
+      controlsTip: '在枪尖距离用 J 连刺、横扫、贯枪。面向成列敌人时，按 K 突进或按 U 释放枪芒。',
+      styleNotes: [
+        '第一枪适合在敌人接近时抢先命中，第二段横扫也能打到身后贴近的敌人。',
+        '龙脊破阵适合迅速拉近距离。把敌人引到同一侧，再用苍龙贯城贯穿整列。',
+      ],
+      color: '#5cffae', secondary: '#ffc968',
+      stats: { hp: 145, speed: 333, damage: 18, range: 132 },
+      skill: { name: '龙脊破阵', type: 'lunge', power: 44, range: 302, cost: 27, description: '挺枪向前突进，击退沿途与枪尖前方的多个敌人。' },
+      ultimate: { name: '苍龙贯城', type: 'projectile', power: 98, range: 720, description: '从枪尖释放一道金色龙形枪芒，贯穿前方成列的敌人。' },
+      ratings: [5, 5, 5],
+    },
+    {
+      id: 'mage', name: '烛渊', en: 'EMBER ABYSS', role: '烬光术士',
+      requiredCycle: 2,
+      tagline: '灯火尚在，长夜就有尽头。',
+      bio: '骨瓷神骸库曾用一盏旧灯保存失落的信号。烛渊把它带上天空，用烬火照亮那些连巡航图都已遗忘的航道。',
+      controlsTip: '用 J 释放缓慢的爆裂魔弹。等敌人聚到一起，再按 K 或 U 引爆它们周围的烬火。',
+      styleNotes: [
+        '生命较低，尽早拉开距离。对手越集中，魔弹爆裂时越容易命中多个目标。',
+        '烬星归渊在撞到首个敌人时炸开。面向人群最密集的方向释放。',
+      ],
+      color: '#ffae61', secondary: '#d878ff',
+      stats: { hp: 92, speed: 302, damage: 23, range: 395 },
+      skill: { name: '焚星连珠', type: 'projectile', power: 58, range: 470, cost: 30, speed: 430, splash: 106, pierce: false, description: '投出一枚低速烬火弹，在碰到敌人时爆裂，灼伤附近的敌群。' },
+      ultimate: { name: '烬星归渊', type: 'projectile', power: 112, range: 700, speed: 500, splash: 184, pierce: false, description: '凝起一颗暗金色火球，在前方引发大范围爆炸。' },
+      ratings: [3, 5, 1],
+    },
+    {
+      id: 'ronin', name: '浪客', en: 'TIDEWALKER', role: '风巡剑士',
+      requiresRushClear: true,
+      tagline: '愿这柄剑，能为归人让出一条路。',
+      bio: '走遍临渊城的无名剑士。广播里的航线都失效后，他仍沿着旧地标前行，用长剑护送迷失在高空的人。',
+      controlsTip: '用 J 接出拔剑、回身横扫与长锋重斩。敌人从两侧围来时，用 K 或 U 清出空隙。',
+      styleNotes: [
+        '第二段和第三段普攻覆盖身后近处，可用转身横扫应对包夹。',
+        '横潮断月擅长中距离压制；百川归刃的环形剑光可以同时清理两侧。',
+      ],
+      color: '#74deff', secondary: '#ff7493',
+      stats: { hp: 142, speed: 329, damage: 18, range: 126 },
+      skill: { name: '横潮断月', type: 'sweep', power: 43, range: 205, cost: 29, description: '转身挥出宽阔的月弧，击退面前与身后近处的对手。' },
+      ultimate: { name: '百川归刃', type: 'sweep', power: 99, range: 372, description: '向两侧释放环形剑潮，将成群逼近的敌人一并扫开。' },
+      ratings: [5, 5, 5],
     },
   ];
 
@@ -157,6 +205,46 @@
       name: '蚀日王', epithet: '赤冕天蛹', kind: 'boss', hp: 540, speed: 154, damage: 26, range: 176,
       color: '#ff4d69', secondary: '#ffd278', pattern: ['umbraCage', 'laserGrid', 'eclipseScythe', 'eventHorizon', 'burst', 'charge'],
     },
+    cloudRusher: {
+      name: '云刃快袭兵', kind: 'rush', hp: 75, speed: 177, damage: 17, range: 86,
+      color: '#b3f5ff', secondary: '#4ccfff',
+    },
+    prismShooter: {
+      name: '折光弩卫', kind: 'shot', hp: 68, speed: 111, damage: 16, range: 409,
+      color: '#a4ffd2', secondary: '#ffccec',
+    },
+    stormLeaper: {
+      name: '逆风跃兽', kind: 'leap', hp: 79, speed: 161, damage: 18, range: 161,
+      color: '#b9a0ff', secondary: '#61ffe4',
+    },
+    solarGuard: {
+      name: '日冕装甲卫', kind: 'guard', hp: 101, speed: 107, damage: 18, range: 110,
+      color: '#ff9763', secondary: '#ffd575',
+    },
+    auroraHeavy: {
+      name: '极光重装体', kind: 'heavy', hp: 112, speed: 106, damage: 20, range: 116,
+      color: '#afb3fb', secondary: '#6dffd5',
+    },
+    raptorBoss: {
+      name: '暴风隼王', epithet: '雷翼裂隼', kind: 'boss', hp: 575, speed: 162, damage: 27, range: 180,
+      color: '#63ceff', secondary: '#dae9ff', pattern: ['relayZap', 'skyAxe', 'phaseArc', 'crossfire', 'leap'],
+    },
+    stagBoss: {
+      name: '棱角霞鹿', epithet: '晶冕裂鹿', kind: 'boss', hp: 620, speed: 154, damage: 28, range: 186,
+      color: '#9bffcd', secondary: '#ffe3ff', pattern: ['prismCross', 'glassRain', 'bonePincer', 'mirrorStep', 'charge'],
+    },
+    mantaBoss: {
+      name: '逆潮翼魟', epithet: '逆重力风魟', kind: 'boss', hp: 665, speed: 164, damage: 29, range: 192,
+      color: '#6fffe5', secondary: '#c492ff', pattern: ['pressureWake', 'trenchBreach', 'eventHorizon', 'orbitWell', 'leap'],
+    },
+    scorpionBoss: {
+      name: '日冕铸蝎', epithet: '熔针巨蝎', kind: 'boss', hp: 712, speed: 151, damage: 30, range: 198,
+      color: '#ff9160', secondary: '#ffd374', pattern: ['furnaceJet', 'slagCrater', 'ricochet', 'anchorHook', 'sweep'],
+    },
+    whaleBoss: {
+      name: '吞星云鲸', epithet: '层云震鲸', kind: 'boss', hp: 770, speed: 158, damage: 31, range: 204,
+      color: '#a4adee', secondary: '#70ffd0', pattern: ['umbraCage', 'gravityPalm', 'corePulse', 'eclipseScythe', 'burst', 'leap'],
+    },
   };
 
   const levels = [
@@ -176,6 +264,7 @@
     {
       id: 'rail', name: '烬轨荒站', en: 'CINDER RAILS', location: '临渊城 · 废热货运线',
       brief: '巡线枪手封锁了最后一班货运车。穿过风沙，在信号塔接通轨道。',
+      backdrop: 'rail.webp',
       color: '#ffb047', secondary: '#ff4c72', width: 3310,
       waves: [
         { x: 405, enemies: ['railShooter', 'dockRusher', 'railShooter'] },
@@ -189,6 +278,7 @@
     {
       id: 'mirror', name: '镜巷禁区', en: 'MIRROR WARD', location: '临渊城 · 内环折光巷',
       brief: '折光墙会伪造你的倒影。循着识别信标深入，拆掉镜帘夫人的监控阵列。',
+      backdrop: 'mirror.webp',
       color: '#b08dff', secondary: '#52ffda', width: 3500,
       waves: [
         { x: 430, enemies: ['paperLeaper', 'mirrorShooter', 'paperLeaper'] },
@@ -202,6 +292,7 @@
     {
       id: 'dojo', name: '悬空武馆', en: 'GRAVITY DOJO', location: '临渊城 · 高空七庭',
       brief: '拳馆被接入重力发电网，执律者守着通往黑潮中枢的升降梯。',
+      backdrop: 'dojo.webp',
       color: '#ff6387', secondary: '#ffd48a', width: 3630,
       waves: [
         { x: 445, enemies: ['gravityGuard', 'paperLeaper', 'gravityGuard'] },
@@ -215,6 +306,7 @@
     {
       id: 'core', name: '黑潮中枢', en: 'BLACKTIDE CORE', location: '临渊城 · 潮汐议会下层',
       brief: '主机保存着临渊城的每一场战斗。让它关机，或迫使它载入更危险的旧档。',
+      backdrop: 'core.webp',
       color: '#8b9dff', secondary: '#fa4c7e', width: 3890,
       waves: [
         { x: 450, enemies: ['coreRusher', 'mirrorShooter', 'coreRusher', 'coreLeaper'] },
@@ -290,6 +382,71 @@
       boss: 'eclipseBoss', bossX: 3910, extraEnemy: 'umbraWarden',
       hazard: { kind: 'drone', damage: 15, interval: 6.4, range: 88 },
     },
+    {
+      id: 'skyport', name: '风蚀空港', en: 'GALEWORN SKYPORT', location: '天空之域 · 外环泊台',
+      brief: '蚀日王战败之后，云层上的航标首次亮起。沿废弃的泊台进城，深入雷翼巡弋的航道。',
+      skyTheme: 'skyport', backdrop: 'skyport.webp', color: '#63ceff', secondary: '#c4ebff', width: 4570,
+      waves: [
+        { x: 465, enemies: ['cloudRusher', 'prismShooter', 'cloudRusher', 'stormLeaper', 'cloudRusher'] },
+        { x: 1390, enemies: ['stormLeaper', 'cloudRusher', 'prismShooter', 'cloudRusher', 'solarGuard'] },
+        { x: 2325, enemies: ['prismShooter', 'stormLeaper', 'cloudRusher', 'solarGuard', 'prismShooter', 'cloudRusher'] },
+        { x: 3240, enemies: ['cloudRusher', 'solarGuard', 'prismShooter', 'stormLeaper', 'cloudRusher', 'auroraHeavy'] },
+      ],
+      boss: 'raptorBoss', bossX: 4100, extraEnemy: 'cloudRusher',
+      hazard: { kind: 'electric', x: [720, 1615, 2510, 3465, 4140], damage: 15, interval: 6.2, range: 86 },
+    },
+    {
+      id: 'glassgrove', name: '折光云苑', en: 'PRISM GLASSGROVE', location: '天空之域 · 晶枝栽培层',
+      brief: '空港的航图指向一片长在云上的玻璃林。越过折影与晶枝，找出向下通往逆云裂湾的升降桥。',
+      skyTheme: 'glassgrove', backdrop: 'glassgrove.webp', color: '#a4ffce', secondary: '#f9b9ed', width: 4630,
+      waves: [
+        { x: 455, enemies: ['prismShooter', 'stormLeaper', 'prismShooter', 'cloudRusher', 'solarGuard'] },
+        { x: 1415, enemies: ['stormLeaper', 'solarGuard', 'prismShooter', 'cloudRusher', 'stormLeaper', 'prismShooter'] },
+        { x: 2360, enemies: ['prismShooter', 'auroraHeavy', 'stormLeaper', 'solarGuard', 'prismShooter', 'cloudRusher'] },
+        { x: 3310, enemies: ['solarGuard', 'prismShooter', 'stormLeaper', 'auroraHeavy', 'prismShooter', 'stormLeaper', 'cloudRusher'] },
+      ],
+      boss: 'stagBoss', bossX: 4190, extraEnemy: 'prismShooter',
+      hazard: { kind: 'drone', damage: 16, interval: 6.2, range: 82 },
+    },
+    {
+      id: 'skyreef', name: '逆云裂湾', en: 'INVERTED SKYREEF', location: '天空之域 · 倒悬云海',
+      brief: '裂湾的水沿悬崖向上奔流，翼魟就藏在翻卷的云浪中。沿逆潮找到通向熔巢的输能线。',
+      skyTheme: 'skyreef', backdrop: 'skyreef.webp', color: '#67fce7', secondary: '#b88aff', width: 4750,
+      waves: [
+        { x: 450, enemies: ['stormLeaper', 'cloudRusher', 'prismShooter', 'stormLeaper', 'cloudRusher'] },
+        { x: 1440, enemies: ['stormLeaper', 'auroraHeavy', 'stormLeaper', 'prismShooter', 'cloudRusher', 'stormLeaper'] },
+        { x: 2400, enemies: ['auroraHeavy', 'stormLeaper', 'prismShooter', 'solarGuard', 'cloudRusher', 'stormLeaper'] },
+        { x: 3385, enemies: ['stormLeaper', 'solarGuard', 'prismShooter', 'stormLeaper', 'auroraHeavy', 'cloudRusher', 'stormLeaper'] },
+      ],
+      boss: 'mantaBoss', bossX: 4280, extraEnemy: 'stormLeaper',
+      hazard: { kind: 'wind', x: [730, 1640, 2580, 3580, 4340], damage: 16, interval: 6, range: 99 },
+    },
+    {
+      id: 'solarfurnace', name: '日冕熔巢', en: 'SOLAR FURNACE', location: '天空之域 · 日面反应环',
+      brief: '成群的聚光镜把日照送入熔巢。穿过冷却廊，熔断包围天冠的能源闭锁。',
+      skyTheme: 'solarfurnace', backdrop: 'solarfurnace.webp', color: '#ff996a', secondary: '#ffd374', width: 4860,
+      waves: [
+        { x: 460, enemies: ['solarGuard', 'prismShooter', 'cloudRusher', 'solarGuard', 'stormLeaper', 'cloudRusher'] },
+        { x: 1470, enemies: ['solarGuard', 'auroraHeavy', 'prismShooter', 'solarGuard', 'cloudRusher', 'stormLeaper'] },
+        { x: 2450, enemies: ['prismShooter', 'solarGuard', 'stormLeaper', 'auroraHeavy', 'solarGuard', 'cloudRusher', 'prismShooter'] },
+        { x: 3445, enemies: ['auroraHeavy', 'solarGuard', 'cloudRusher', 'prismShooter', 'solarGuard', 'auroraHeavy', 'stormLeaper'] },
+      ],
+      boss: 'scorpionBoss', bossX: 4360, extraEnemy: 'solarGuard',
+      hazard: { kind: 'heat', x: [780, 1710, 2700, 3720, 4420], damage: 17, interval: 6, range: 95 },
+    },
+    {
+      id: 'auroracrown', name: '极光天冠', en: 'AURORA CROWN', location: '天空之域 · 极昼云脊',
+      brief: '巨鲸载着天空之域最后的回响。穿过极光，夺回通往下一个清晨的航线。',
+      skyTheme: 'auroracrown', backdrop: 'auroracrown.webp', color: '#9fadee', secondary: '#70ffd0', width: 4980,
+      waves: [
+        { x: 460, enemies: ['auroraHeavy', 'stormLeaper', 'prismShooter', 'cloudRusher', 'solarGuard', 'cloudRusher'] },
+        { x: 1510, enemies: ['prismShooter', 'auroraHeavy', 'stormLeaper', 'solarGuard', 'auroraHeavy', 'cloudRusher', 'stormLeaper'] },
+        { x: 2500, enemies: ['solarGuard', 'prismShooter', 'auroraHeavy', 'stormLeaper', 'auroraHeavy', 'prismShooter', 'cloudRusher'] },
+        { x: 3515, enemies: ['auroraHeavy', 'cloudRusher', 'prismShooter', 'solarGuard', 'stormLeaper', 'auroraHeavy', 'solarGuard', 'stormLeaper'] },
+      ],
+      boss: 'whaleBoss', bossX: 4470, extraEnemy: 'auroraHeavy',
+      hazard: { kind: 'electric', x: [810, 1775, 2780, 3805, 4530], damage: 18, interval: 5.9, range: 102 },
+    },
   ];
 
   const cycles = [
@@ -310,5 +467,7 @@
     },
   ];
 
-  window.NeonContent = { fighters, enemyTypes, levels, cycles };
+  const bossRushCount = 10;
+  const bossScale = 1.08;
+  window.NeonContent = { fighters, enemyTypes, levels, cycles, bossRushCount, bossScale };
 }());
