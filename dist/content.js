@@ -245,6 +245,46 @@
       name: '吞星云鲸', epithet: '层云震鲸', kind: 'boss', hp: 770, speed: 158, damage: 31, range: 204,
       color: '#a4adee', secondary: '#70ffd0', pattern: ['umbraCage', 'gravityPalm', 'corePulse', 'eclipseScythe', 'burst', 'leap'],
     },
+    orbitHound: {
+      name: '环轨猎犬', kind: 'rush', hp: 88, speed: 184, damage: 19, range: 89,
+      color: '#5de5ff', secondary: '#c3f9ff',
+    },
+    frostWisp: {
+      name: '霜镜灯灵', kind: 'shot', hp: 77, speed: 124, damage: 18, range: 428,
+      color: '#dfaaff', secondary: '#fff2ff',
+    },
+    jadeMantis: {
+      name: '碧枝螳', kind: 'leap', hp: 92, speed: 174, damage: 20, range: 166,
+      color: '#74ffc7', secondary: '#ffe496',
+    },
+    slagShell: {
+      name: '陨甲卫', kind: 'guard', hp: 117, speed: 115, damage: 21, range: 117,
+      color: '#ff8259', secondary: '#ffd380',
+    },
+    sunIdol: {
+      name: '金轮力士', kind: 'heavy', hp: 135, speed: 112, damage: 23, range: 122,
+      color: '#ffdc8c', secondary: '#bd96ff',
+    },
+    cerberusBoss: {
+      name: '巡星三首犬', epithet: '镇守轨道的三重回声', kind: 'boss', hp: 815, speed: 169, damage: 31, range: 186,
+      color: '#60dbff', secondary: '#c1edff', pattern: ['relayZap', 'phaseArc', 'mirrorStep', 'charge'],
+    },
+    mothBoss: {
+      name: '幻月霜蛾', epithet: '倒映昨日的冰翼', kind: 'boss', hp: 856, speed: 166, damage: 32, range: 193,
+      color: '#cea5ff', secondary: '#ffcaeb', pattern: ['glassRain', 'prismCross', 'orbitWell', 'leap'],
+    },
+    serpentBoss: {
+      name: '衔光青虺', epithet: '吞日的古树寄生者', kind: 'boss', hp: 904, speed: 172, damage: 33, range: 194,
+      color: '#61ffd2', secondary: '#ffe580', pattern: ['bonePincer', 'gravityPalm', 'trenchBreach', 'sweep'],
+    },
+    tortoiseBoss: {
+      name: '赤炉玄鼋', epithet: '背负熔城的铁甲巨兽', kind: 'boss', hp: 956, speed: 151, damage: 34, range: 203,
+      color: '#ff7957', secondary: '#ffce74', pattern: ['slagCrater', 'furnaceJet', 'ricochet', 'charge'],
+    },
+    chronosBoss: {
+      name: '司晨者', epithet: '逆转零时的六翼神像', kind: 'boss', hp: 1020, speed: 173, damage: 35, range: 210,
+      color: '#ffd985', secondary: '#cb9bff', pattern: ['eclipseScythe', 'eventHorizon', 'umbraCage', 'corePulse', 'leap'],
+    },
   };
 
   const levels = [
@@ -446,6 +486,71 @@
       ],
       boss: 'whaleBoss', bossX: 4470, extraEnemy: 'auroraHeavy',
       hazard: { kind: 'electric', x: [810, 1775, 2780, 3805, 4530], damage: 18, interval: 5.9, range: 102 },
+    },
+    {
+      id: 'starlock', name: '环星天闸', en: 'ORBITAL GATE', location: '星海边境 · 近地升降环',
+      brief: '沿云鲸留下的坐标登上天闸。跃过巡轨电弧，截住封锁航道的三首猎犬。',
+      region: 'stars', skyTheme: 'starlock', backdrop: 'starlock.webp', color: '#60dbff', secondary: '#c1edff', width: 5080,
+      waves: [
+        { x: 465, enemies: ['orbitHound', 'orbitHound', 'frostWisp', 'orbitHound', 'jadeMantis', 'orbitHound'] },
+        { x: 1495, enemies: ['frostWisp', 'orbitHound', 'orbitHound', 'slagShell', 'frostWisp', 'jadeMantis', 'orbitHound'] },
+        { x: 2525, enemies: ['jadeMantis', 'orbitHound', 'slagShell', 'orbitHound', 'orbitHound', 'frostWisp', 'jadeMantis'] },
+        { x: 3555, enemies: ['orbitHound', 'slagShell', 'orbitHound', 'frostWisp', 'jadeMantis', 'sunIdol', 'orbitHound', 'jadeMantis'] },
+      ],
+      boss: 'cerberusBoss', bossX: 4570, extraEnemy: 'orbitHound',
+      hazard: { kind: 'electric', x: [780, 1765, 2750, 3735, 4720], damage: 18, interval: 6.1, range: 96 },
+    },
+    {
+      id: 'moonwell', name: '悬月镜宫', en: 'LUNAR MIRAGE', location: '星海边境 · 倒悬冰湖',
+      brief: '镜宫藏着被删去的午夜。穿过折返的冰棱，在月蛾合翼前取回记忆。',
+      region: 'stars', skyTheme: 'moonwell', backdrop: 'moonwell.webp', color: '#cea5ff', secondary: '#ffcaeb', width: 5190,
+      waves: [
+        { x: 465, enemies: ['frostWisp', 'jadeMantis', 'orbitHound', 'frostWisp', 'orbitHound', 'frostWisp'] },
+        { x: 1523, enemies: ['orbitHound', 'slagShell', 'frostWisp', 'jadeMantis', 'frostWisp', 'orbitHound', 'jadeMantis'] },
+        { x: 2581, enemies: ['frostWisp', 'jadeMantis', 'frostWisp', 'orbitHound', 'slagShell', 'orbitHound', 'jadeMantis'] },
+        { x: 3639, enemies: ['jadeMantis', 'frostWisp', 'slagShell', 'orbitHound', 'frostWisp', 'sunIdol', 'frostWisp', 'jadeMantis'] },
+      ],
+      boss: 'mothBoss', bossX: 4680, extraEnemy: 'frostWisp',
+      hazard: { kind: 'wind', x: [780, 1793, 2806, 3819, 4832], damage: 19, interval: 6.0, range: 98 },
+    },
+    {
+      id: 'jadevault', name: '扶桑星苑', en: 'SOLAR ARBORETUM', location: '星海边境 · 恒星温室',
+      brief: '临渊城的晨光被困在树心。避开缠根，斩断巨蛇与人造太阳的连接。',
+      region: 'stars', skyTheme: 'jadevault', backdrop: 'jadevault.webp', color: '#61ffd2', secondary: '#ffe580', width: 5300,
+      waves: [
+        { x: 465, enemies: ['jadeMantis', 'orbitHound', 'jadeMantis', 'frostWisp', 'jadeMantis', 'orbitHound', 'slagShell'] },
+        { x: 1551, enemies: ['slagShell', 'frostWisp', 'jadeMantis', 'orbitHound', 'jadeMantis', 'orbitHound', 'frostWisp'] },
+        { x: 2637, enemies: ['jadeMantis', 'sunIdol', 'frostWisp', 'orbitHound', 'slagShell', 'orbitHound', 'jadeMantis', 'jadeMantis'] },
+        { x: 3723, enemies: ['orbitHound', 'jadeMantis', 'slagShell', 'jadeMantis', 'frostWisp', 'sunIdol', 'jadeMantis', 'orbitHound'] },
+      ],
+      boss: 'serpentBoss', bossX: 4790, extraEnemy: 'jadeMantis',
+      hazard: { kind: 'electric', x: [780, 1821, 2862, 3903, 4944], damage: 20, interval: 5.9, range: 100 },
+    },
+    {
+      id: 'ashrail', name: '烬火天轨', en: 'CINDER RAIL', location: '星海边境 · 陨星熔带',
+      brief: '载着晨光的列车穿过陨石雨。冲出熔轨，阻止铁甲巨兽截断最后一段路。',
+      region: 'stars', skyTheme: 'ashrail', backdrop: 'ashrail.webp', color: '#ff7957', secondary: '#ffce74', width: 5410,
+      waves: [
+        { x: 465, enemies: ['slagShell', 'orbitHound', 'orbitHound', 'slagShell', 'frostWisp', 'jadeMantis', 'orbitHound'] },
+        { x: 1579, enemies: ['slagShell', 'frostWisp', 'jadeMantis', 'sunIdol', 'orbitHound', 'slagShell', 'jadeMantis'] },
+        { x: 2693, enemies: ['sunIdol', 'slagShell', 'orbitHound', 'jadeMantis', 'frostWisp', 'orbitHound', 'slagShell', 'jadeMantis'] },
+        { x: 3807, enemies: ['slagShell', 'frostWisp', 'slagShell', 'sunIdol', 'jadeMantis', 'orbitHound', 'orbitHound', 'jadeMantis'] },
+      ],
+      boss: 'tortoiseBoss', bossX: 4900, extraEnemy: 'slagShell',
+      hazard: { kind: 'heat', x: [780, 1849, 2918, 3987, 5056], damage: 21, interval: 5.8, range: 102 },
+    },
+    {
+      id: 'dawncore', name: '破晓星阙', en: 'DAWN SINGULARITY', location: '星海边境 · 零时中枢',
+      brief: '星阙的钟摆每到午夜便让黑潮倒流。穿过日轮，击碎维持循环的最后一枚刻度。',
+      region: 'stars', skyTheme: 'dawncore', backdrop: 'dawncore.webp', color: '#ffd985', secondary: '#cb9bff', width: 5520,
+      waves: [
+        { x: 465, enemies: ['sunIdol', 'frostWisp', 'orbitHound', 'jadeMantis', 'slagShell', 'orbitHound', 'jadeMantis'] },
+        { x: 1607, enemies: ['slagShell', 'jadeMantis', 'frostWisp', 'orbitHound', 'sunIdol', 'orbitHound', 'jadeMantis', 'frostWisp'] },
+        { x: 2749, enemies: ['sunIdol', 'orbitHound', 'frostWisp', 'slagShell', 'jadeMantis', 'frostWisp', 'orbitHound', 'sunIdol'] },
+        { x: 3891, enemies: ['sunIdol', 'slagShell', 'orbitHound', 'jadeMantis', 'frostWisp', 'jadeMantis', 'orbitHound', 'sunIdol', 'slagShell'] },
+      ],
+      boss: 'chronosBoss', bossX: 5010, extraEnemy: 'sunIdol',
+      hazard: { kind: 'drone', damage: 22, interval: 5.7, range: 104 },
     },
   ];
 

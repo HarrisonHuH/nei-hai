@@ -3,11 +3,11 @@
   // Eight bars per phrase. Intervals are relative to the district's tonic.
   const progressions = [
     [0,-4,3,-2,0,-4,5,-2], [0,0,-2,-4,0,3,-4,-2], [0,5,3,-4,0,7,5,3],
-    [0,0,1,-2,0,-5,1,-2],
+    [0,-4,5,3,-2,-4,0,7], [0,0,1,-2,0,-5,1,-2],
   ];
   const motifs = [
     [12,19,15,14,7,10,14,19], [7,12,19,15,12,7,10,14], [19,24,26,22,19,15,14,10],
-    [12,7,12,13,19,13,12,7],
+    [24,19,14,15,22,19,10,14], [12,7,12,13,19,13,12,7],
   ];
   const pitch = n => 55 * 2 ** (n/12);
 
@@ -77,8 +77,8 @@
         this.boss = boss;
       }
       if (this.next < now-.05) this.next = now+.012;
-      const zone = boss ? 3 : Math.min(2,Math.floor(state.stage/5));
-      const stepTime = 15/(intense ? 158 : boss ? 138 : [104,116,110][zone]);
+      const zone = boss ? 4 : Math.min(3,Math.floor(state.stage/5));
+      const stepTime = 15/(intense ? 158 : boss ? 138 : [104,116,110,122][zone]);
       while (this.next < now+.105) {
         const t = Math.max(now,this.next);
         const i = this.step%16;

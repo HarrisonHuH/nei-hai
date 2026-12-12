@@ -14,6 +14,11 @@
     skyreef: { top: '#0e1031', horizon: '#4d3b8b', hot: '#66ffe6', cold: '#c591ff', steel: '#322b5c' },
     solarfurnace: { top: '#240a23', horizon: '#b1473b', hot: '#ffae68', cold: '#ffd38d', steel: '#4c2d39' },
     auroracrown: { top: '#030b23', horizon: '#254867', hot: '#8effd8', cold: '#a5b7ff', steel: '#213653' },
+    starlock: { top:'#061129', horizon:'#356b94', hot:'#60dbff', cold:'#c1edff', steel:'#1b4362' },
+    moonwell: { top:'#191335', horizon:'#9b81be', hot:'#cea5ff', cold:'#ffcaeb', steel:'#4d396c' },
+    jadevault: { top:'#041e22', horizon:'#438779', hot:'#61ffd2', cold:'#ffe580', steel:'#194942' },
+    ashrail: { top:'#220f1c', horizon:'#ac4730', hot:'#ff7957', cold:'#ffce74', steel:'#602e32' },
+    dawncore: { top:'#150d2c', horizon:'#84618b', hot:'#ffd985', cold:'#cb9bff', steel:'#483255' },
   };
 
   function trace(ctx, points, loop) {
@@ -233,6 +238,9 @@
   }
 
   const signatureColors = {
+    gateSprint:'#60dbff', tripleHowl:'#c1edff', moonMirrors:'#cea5ff', frostVeil:'#ffcaeb',
+    rootSnare:'#61ffd2', jadePounce:'#ffe580', cinderQuake:'#ff7957', slagOrbit:'#ffce74',
+    hourHand:'#ffd985', midnight:'#cb9bff',
     thunderStoop: '#a2dfff', thunderSaber: '#9ceaff', prismAntlers: '#b0ffd5', prismaticStampede: '#f8a9df',
     inversionTide: '#ad8bfd', mantaWake: '#75ffd7', solarStinger: '#ffab70', heliosPincers: '#ffc467',
     auroraCollapse: '#8bffdb', whaleBore: '#b8bfff',

@@ -31,6 +31,11 @@
     stagBoss: { radius: 113, height: 305 },
     mantaBoss: { radius: 155, height: 225 },
     scorpionBoss: { radius: 126, height: 237 },
+    cerberusBoss: { radius: 148, height: 227 },
+    mothBoss: { radius: 126, height: 290 },
+    serpentBoss: { radius: 129, height: 300 },
+    tortoiseBoss: { radius: 166, height: 236 },
+    chronosBoss: { radius: 133, height: 322 },
     whaleBoss: { radius: 170, height: 285 },
   };
   const HUMAN_HURTBOX = { radius: 27, height: 107 };
@@ -76,6 +81,8 @@
     sifuBoss: 'weightlessSeal', tideBoss: 'kernelCollapse', furnaceBoss: 'moltenSpine',
     ossuaryBoss: 'marrowVault', reactorBoss: 'forkedBarrage', trenchBoss: 'currentSink', eclipseBoss: 'eclipseCrown',
     raptorBoss: 'thunderStoop', stagBoss: 'prismAntlers', mantaBoss: 'inversionTide',
+    cerberusBoss: 'gateSprint', mothBoss: 'moonMirrors', serpentBoss: 'rootSnare',
+    tortoiseBoss: 'cinderQuake', chronosBoss: 'hourHand',
     scorpionBoss: 'solarStinger', whaleBoss: 'auroraCollapse',
   };
   const SKY_BOSS_STYLES = {
@@ -83,6 +90,11 @@
     stagBoss: { partner: 'prismaticStampede', distance: 242 },
     mantaBoss: { partner: 'mantaWake', distance: 311 },
     scorpionBoss: { partner: 'heliosPincers', distance: 206 },
+    cerberusBoss: { partner: 'tripleHowl', distance: 245 },
+    mothBoss: { partner: 'frostVeil', distance: 318 },
+    serpentBoss: { partner: 'jadePounce', distance: 258 },
+    tortoiseBoss: { partner: 'slagOrbit', distance: 229 },
+    chronosBoss: { partner: 'midnight', distance: 289 },
     whaleBoss: { partner: 'whaleBore', distance: 281 },
   };
   const BOSS_MOVES = {
@@ -252,6 +264,57 @@
     eclipseCrown: {
       name: '冠蚀扩域', mode: 'columns', range: 615, width: 89, offsetTarget: 26, detonation: 0.32, growth: 117,
       activeTime: 0.76, windup: 1.18, recovery: 1.67, power: 0.92,
+    },
+    gateSprint: {
+      name: '巡轨奔袭', mode: 'rush', range: 665, width: 78, travel: 630, jumpHeight: 61, arcHeight: 26,
+      route: [.85,.52,.18], zoneDelay: .65, stagger: .23, zoneWidth: 56,
+      detonation: .69, windup: 1.04, recovery: 1.66, power: 1.06,
+    },
+    tripleHowl: {
+      name: '三重啸波', mode: 'volley', range: 800, windup: .95, recovery: 1.79, power: .94,
+      lanes: [{height: 128, speed: 642, radius: 14}, {height: 30, speed: 580, radius: 18, delay: .26},
+        {height: 98, speed: 544, radius: 12, delay: .66, lift: 55}],
+    },
+    moonMirrors: {
+      name: '双月对映', mode: 'volley', range: 690, width: 25, offsets: [-286,286], crossfire: true,
+      windup: 1.12, recovery: 1.78, power: .93,
+      lanes: [{emitter: 0, height: 29, speed: 520, radius: 14, travelRange: 677},
+        {emitter: 1, height: 137, speed: 540, radius: 11, delay: .22, travelRange: 700},
+        {emitter: 1, height: 45, speed: 592, radius: 13, delay: .59, returnAfter: 398, travelRange: 806}],
+    },
+    frostVeil: {
+      name: '落霜帷幕', mode: 'columns', range: 680, width: 45, offsets: [0,-188,188,-334,334],
+      growth: 48, stagger: .19, activeTime: .53, jumpHeights: [62,Infinity,Infinity,74,74],
+      windup: 1.08, recovery: 1.76, power: 1.02,
+    },
+    rootSnare: {
+      name: '缠根锁日', mode: 'vortex', range: 610, width: 61, offsets: [-228,228,0],
+      pull: 175, pullRadius: 302, detonation: .3, stagger: .24, drifts: [172,-172,0], relativeDrift: false,
+      activeTime: .8, jumpHeights: [60,60,83], launch: 417, windup: 1.12, recovery: 1.81, power: 1.03,
+    },
+    jadePounce: {
+      name: '青虺破云', mode: 'slam', range: 621, width: 85, offsets: [0,-196], directional: true,
+      destinationShift: 93, stagger: .32, detonation: .71, arcHeight: 223, jumpHeight: 64,
+      followup: 'tripleHowl', followupDelay: .45, windup: 1.13, recovery: 1.95, power: 1.09,
+    },
+    cinderQuake: {
+      name: '熔轨地鸣', mode: 'slam', range: 565, width: 76, offsets: [0,176,-176,345,-345],
+      stagger: .18, detonation: .58, jumpHeight: 68, arcHeight: 66, windup: 1.18, recovery: 1.94, power: 1.13,
+    },
+    slagOrbit: {
+      name: '火轮回返', mode: 'volley', range: 885, windup: 1.04, recovery: 1.76, power: .96,
+      lanes: [{height: 27, speed: 556, radius: 17, returnAfter: 461, travelRange: 978},
+        {height: 136, speed: 630, radius: 14, delay: .42, bounce: 1, travelRange: 1500}],
+    },
+    hourHand: {
+      name: '逆行时针', mode: 'beam', range: 815, width: 14, windup: 1.1, recovery: 1.76, power: 1.09,
+      beams: [{start: 460,end: 815,height: 32,delay: .09},{start: 205,end: 470,height: 131,delay: .36},
+        {start: 0,end: 222,height: 28,delay: .6},{start: 0,end: 815,height: 136,delay: 1.04}],
+    },
+    midnight: {
+      name: '零时归环', mode: 'columns', range: 735, width: 54, offsets: [-338,338,-166,166,0],
+      stagger: .22, growth: 46, drifts: [74,-74,32,-32,0], relativeDrift: false, activeTime: .64,
+      jumpHeights: [Infinity,Infinity,65,65,79], windup: 1.17, recovery: 1.98, power: 1.08,
     },
     thunderStoop: {
       name: '雷翼覆冲', mode: 'slam', range: 625, width: 96, offsets: [0, -159], directional: true,

@@ -184,6 +184,7 @@
     ui.heroLocation.textContent = levels[stage].name;
     ui.routePosition.textContent = levels[stage].name;
     ui.routeCount.textContent = `${ordinal(stage)} / ${levels.length}`;
+    ui.routeSteps.style.gridTemplateColumns = `repeat(${levels.length},minmax(0,1fr))`;
     ui.routeSteps.replaceChildren(...levels.map((level, index) => {
       const node = document.createElement('li');
       node.className = `route-step${index < stage ? ' is-done' : ''}${level.skyTheme ? ' is-sky' : ''}`;
@@ -314,7 +315,7 @@
     const cycle = mode === 'game' ? engine.state.cycle : checkpoint?.cycle ?? 1;
     const data = { levels, current, reached: profile.reachedStage, cycle };
     ui.panel.classList.add('is-city-map');
-    showPanel('CITY ROUTE', '临渊城与天空之域', window.NeonCityMap.render(data), [
+    showPanel('CITY ROUTE', '临渊城 · 天空之域 · 星海边境', window.NeonCityMap.render(data), [
       { label: '返回', primary: true, run: () => closePanel(true) },
     ]);
     window.NeonCityMap.bind(ui.panelContent, data);
@@ -874,6 +875,9 @@
           eclipseBoss: [303, 70, .42, 'triangle'],
           raptorBoss: [1410, 202, .26, 'triangle'], stagBoss: [678, 1559, .35, 'sine'],
           mantaBoss: [492, 76, .44, 'triangle'], scorpionBoss: [176, 53, .32, 'sawtooth'],
+          cerberusBoss: [184,47,.38,'triangle'], mothBoss: [1412,642,.42,'sine'],
+          serpentBoss: [243,893,.36,'triangle'], tortoiseBoss: [116,32,.49,'sawtooth'],
+          chronosBoss: [932,233,.62,'sine'],
           whaleBoss: [98, 31, .61, 'sine'],
         }[detail.source.type];
         if (voice) tone(voice[0], voice[1], voice[2], .20, voice[3]);

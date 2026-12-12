@@ -6,6 +6,7 @@
   const SECTORS = {
     docks: [103, 355], rail: [104, 224], mirror: [213, 142], dojo: [356, 111], core: [420, 261],
     foundry: [525, 363], ossuary: [598, 226], reactor: [740, 124], trench: [791, 294], eclipse: [761, 420],
+    starlock:[111,303], moonwell:[278,121], jadevault:[443,268], ashrail:[632,343], dawncore:[767,130],
     skyport: [147, 332], glassgrove: [288, 167], skyreef: [498, 295],
     solarfurnace: [644, 139], auroracrown: [790, 267],
   };
@@ -46,7 +47,7 @@
     [[179, 270], [230, 239]], [[355, 200], [406, 241]],
     [[552, 247], [576, 210]], [[702, 171], [746, 216]],
   ];
-  const REGIONS = [{ id: 'city', name: '临渊城' }, { id: 'sky', name: '天空之域' }];
+  const REGIONS = [{ id: 'city', name: '临渊城' }, { id: 'sky', name: '天空之域' }, { id: 'stars', name: '星海边境' }];
 
   const html = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -55,7 +56,7 @@
   const limit = (index, count) => Math.min(Math.max(0, Math.floor(Number(index)) || 0), count - 1);
   const zoneColor = (level) => /^#[\da-f]{6}$/i.test(level.color) ? level.color : '#6bffe2';
   const sectorPoint = (level, index) => SECTORS[level.id] ?? [80 + (index % 5) * 185, 150 + Math.floor(index / 5) * 200];
-  const regionOf = (level) => level.skyTheme ? 'sky' : 'city';
+  const regionOf = (level) => level.region ?? (level.skyTheme ? 'sky' : 'city');
 
   function mapRegions(levels) {
     return REGIONS.map((region) => ({
@@ -186,7 +187,7 @@
   }
 
   function drawRoute(ctx, region, current, reached) {
-    const bends = region.id === 'sky' ? SKY_BENDS : BENDS;
+    const bends = region.id === 'stars' ? [] : region.id === 'sky' ? SKY_BENDS : BENDS;
     region.entries.slice(1).forEach(({ level, index }, offset) => {
       const prior = region.entries[offset];
       const path = [sectorPoint(prior.level, prior.index), ...(bends[offset] || []), sectorPoint(level, index)];
@@ -247,6 +248,26 @@
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     for (let x = 24; x < WIDTH; x += 23) stroke(ctx, [[x, 0], [x, HEIGHT]], '#50677e2b', .7);
     for (let y = 20; y < HEIGHT; y += 22) stroke(ctx, [[0, y], [WIDTH, y]], '#50677e2b', .7);
+    if (region.id === 'stars') {
+      for (let i=0;i<240;i++) {
+        ctx.fillStyle = i%5 ? '#c9c1ff61' : '#ffe8c9c9';
+        ctx.fillRect((i*177.3)%WIDTH,(i*i*23.7)%HEIGHT,1+i%2,1+i%2);
+      }
+      for (const {level,index} of region.entries) {
+        const [x,y] = sectorPoint(level,index);
+        const haze = ctx.createRadialGradient(x,y,0,x,y,96);
+        haze.addColorStop(0,level.color+'aa');
+        haze.addColorStop(1,level.color+'00');
+        ctx.fillStyle=haze;
+        ctx.fillRect(x-96,y-96,192,192);
+        ctx.strokeStyle=level.color+'99';
+        ctx.beginPath();
+        ctx.ellipse(x,y,82,30,-.5,0,Math.PI*2);
+        ctx.stroke();
+      }
+      drawRoute(ctx,region,current,reached);
+      return;
+    }
     if (sky) {
       drawSky(ctx);
       drawRoute(ctx, region, current, reached);

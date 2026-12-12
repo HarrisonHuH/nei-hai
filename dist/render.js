@@ -7,8 +7,8 @@
   const PROFILE_H = 380;
   const INK = "#050817";
   const TAU = Math.PI * 2;
-  const SKY_VOLLEYS = new Set(["thunderSaber", "prismAntlers", "mantaWake", "whaleBore"]);
-  const SKY_ATTACKS = new Set([...SKY_VOLLEYS, "thunderStoop", "prismaticStampede", "inversionTide", "solarStinger", "heliosPincers", "auroraCollapse"]);
+  const SKY_VOLLEYS = new Set(["thunderSaber", "prismAntlers", "mantaWake", "whaleBore", "tripleHowl", "moonMirrors", "slagOrbit"]);
+  const SKY_ATTACKS = new Set([...SKY_VOLLEYS, "gateSprint", "frostVeil", "rootSnare", "jadePounce", "cinderQuake", "hourHand", "midnight", "thunderStoop", "prismaticStampede", "inversionTide", "solarStinger", "heliosPincers", "auroraCollapse"]);
   const POWER_COLORS = {
     ninja: ["#55ffe5", "#ac74ff"], pirate: ["#ff5295", "#ffd575"],
     cowboy: ["#ffc34c", "#ff8269"], monk: ["#c899ff", "#71efff"], dragon: ["#5cffae", "#ffc968"],
@@ -615,21 +615,21 @@
         for (let i = 0; i < targets.length; i += 1) {
           const x = targets[i];
           this.drawSkyZone(ctx, x, ground, tell.zoneWidth || half, color, progress * (1 - .095 * i), tell.jumpHeights?.[i] === Infinity);
-          if (tell.kind === "inversionTide") {
+          if (["inversionTide", "rootSnare"].includes(tell.kind)) {
             for (let spin = 0; spin < 3; spin += 1) {
               const start = time * .9 + spin * .79 * (i ? 1 : -1);
               this.powerArc(ctx, x, ground - 19 - spin * 14, half * (.89 - spin * .16), 9 + spin * 4, start, start + 4.9, spin % 2 ? color : "#b4ffed", 2.3);
             }
           }
         }
-        if (tell.kind === "prismaticStampede" && Number.isFinite(tell.destination)) {
+        if (["prismaticStampede", "gateSprint"].includes(tell.kind) && Number.isFinite(tell.destination)) {
           const start = enemy.x;
           const end = tell.destination;
           ctx.fillStyle = "#c3fff129";
           ctx.fillRect(Math.min(start, end) - half, ground - 56, Math.abs(end - start) + 2 * half, 49);
           this.drawSkyLane(ctx, start, ground - 57, end, ground - 57, color, progress);
         } else if (Number.isFinite(tell.destination)) {
-          const air = tell.kind === "thunderStoop" ? 421 : 107;
+          const air = ["thunderStoop", "jadePounce"].includes(tell.kind) ? 421 : 107;
           ctx.beginPath();
           ctx.moveTo(enemy.x, enemy.y - 46);
           ctx.quadraticCurveTo((enemy.x + tell.destination) / 2, ground - air, tell.destination, ground - 34);
@@ -695,7 +695,7 @@
         glow(ctx, x, y + 13, width * 1.34, color, 0.42);
         ellipse(ctx, x, y + 19, width, 14, color + "4b", color, 1.87);
         const sparks = reduced ? 4 : 11;
-        if (effect.pattern === "auroraCollapse" && effect.jumpHeight === Infinity) {
+        if (effect.jumpHeight === Infinity) {
           const pillar = ctx.createLinearGradient(0, y - 430, 0, y + 22);
           pillar.addColorStop(0, color + "00");
           pillar.addColorStop(.47, color + "70");
