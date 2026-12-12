@@ -1348,7 +1348,6 @@
       ctx.scale((actor.facing || 1) * scale, scale);
       if (dead) ctx.rotate(-Math.min(0.75, fraction * 0.85));
       if (launched && !dead) ctx.rotate(-0.22 - Math.min(0.18, Math.abs(actor.vy || 0) * 0.00046));
-      if (actor.action === "dash") this.drawDashEcho(ctx, color);
       if (actor.action === "ultimate" || actor.action === "skill" || boss && actor.phase > 1) {
         glow(ctx, 7, -51, 95, color, actor.action === "ultimate" ? 0.52 : 0.2);
       }
@@ -1359,9 +1358,8 @@
 
       if (energyReady) {
         const pulse = this.motion?.matches ? 0.65 : 0.55 + 0.36 * Math.sin(this.time * 6.4);
-        ctx.save();
-        ctx.shadowColor = `rgba(54, 145, 255, ${pulse})`;
-        ctx.shadowBlur = 7 + pulse * 11;
+        // One halo behind the silhouette instead of blurring every body part.
+        glow(ctx, 0, -52, 84, "#368bff", pulse * .53);
       }
       this.drawCloth(ctx, style, accent, shoulder, phase, running, airborne);
       this.drawLeg(ctx, hip[0] - 6, hip[1], pose?.feet[0] ?? (-11 - stride * 13), foot - (stride < -0.27 ? 8 : 0), lighting, true, style);
@@ -1396,7 +1394,6 @@
         glow(ctx, hand[0], hand[1], combatMove ? 31 : 15, color, combatMove ? .52 : .26);
         line(ctx,hand[0]-3,hand[1]-2,hand[0]+2,hand[1]-3,"#d6faff",1.3);
       }
-      if (energyReady) ctx.restore();
 
       if (guard && (style === "guard" || !enemy && actor.action === "guard")) {
         ctx.strokeStyle = color + "91";
@@ -1442,16 +1439,6 @@
         ctx.strokeText(`×${layers}`, 0, 70, 73);
         ctx.fillStyle = "#ffffff";
         ctx.fillText(`×${layers}`, 0, 70, 73);
-      }
-      ctx.restore();
-    }
-
-    drawDashEcho(ctx, color) {
-      ctx.save();
-      ctx.globalAlpha = 0.44;
-      for (let i = 1; i <= 4; i++) {
-        polygon(ctx, [[-16 - 14 * i, -78 + i * 5], [6 - 18 * i, -69 + i * 4], [-20 - 17 * i, -40 + i * 4], [-58 - 22 * i, -39 + i * 4]], color + "35");
-        line(ctx, -135 + i * 6, -62 + i * 12, -21 - i * 5, -68 + i * 12, color, 1.3);
       }
       ctx.restore();
     }

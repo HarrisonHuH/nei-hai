@@ -41,14 +41,20 @@
     constructor() {
       this.bursts = [];
       this.trail = [];
+      this.dash = null;
     }
 
     emit(type, data) {
       const actor = type === 'hit' || type === 'damage' || type === 'kill' ? data.target : data.enemy || data.source;
       if (!actor || (type === 'enemyAttack' && actor.kind !== 'boss')) return;
+      if (type === 'dash') {
+        this.dash = { x:actor.x, y:actor.y, facing:actor.facing, life:.34,
+          color:actor.color, charged:actor.energy >= actor.maxEnergy };
+        return;
+      }
       const boss = actor.kind === 'boss';
       const life = { hit:.28, damage:.33, parry:.48, skill:.48, ultimate:.79, boss:.95,
-        enemyAttack:.43, kill:boss ? 1.1 : .35, dash:.23, attack:.21 }[type];
+        enemyAttack:.43, kill:boss ? 1.1 : .35, attack:.21 }[type];
       if (!life) return;
       const major = type === 'ultimate' || (boss && ['kill','boss'].includes(type));
       const color = type === 'damage' ? '#ff395d' : type === 'hit' ? data.source?.color : actor.color;
@@ -122,16 +128,58 @@
         }
         c.restore();
       }
+      if (this.dash) {
+        const d = this.dash;
+        d.life -= dt;
+        if (d.life <= 0) this.dash = null;
+        else if (!reduced) this.drawDash(c, d, p);
+      }
       if (!reduced) {
         this.trail = this.trail.filter(t => (t.life -= dt) > 0);
         for (const t of this.trail) {
           c.globalAlpha = t.life*1.35;
           renderer.drawCharacter(c,t.pose,true,floor,state.stage);
         }
-        if (dt && ['dash','skill','ultimate'].includes(p.action) && Math.abs((this.trail.at(-1)?.pose.x ?? p.x-30)-p.x)>18) {
+        if (dt && ['skill','ultimate'].includes(p.action) && Math.abs((this.trail.at(-1)?.pose.x ?? p.x-30)-p.x)>18) {
           this.trail.push({pose:{...p,shield:0},life:.16});
           if (this.trail.length > 4) this.trail.shift();
         }
+      }
+      c.restore();
+    }
+
+    drawDash(c, d, player) {
+      // Stop extending the streak once the dash ends, then fade it in place.
+      if (player.action === 'dash' || d.endX == null) {
+        d.endX = player.x;
+        d.endY = player.y;
+      }
+      const length = Math.min(245, Math.max(0, (d.endX-d.x)*d.facing));
+      if (length < 2) return;
+      const alpha = Math.min(1,d.life/.14);
+      c.save();
+      c.translate(d.endX,d.endY-58);
+      c.scale(d.facing,1);
+      c.transform(1,(d.endY-d.y)/length,0,1,0,0);
+      const tint = c.createLinearGradient(-length,0,0,0);
+      tint.addColorStop(0,'transparent');
+      tint.addColorStop(.68,d.color);
+      tint.addColorStop(1,d.charged ? '#e0f6ff' : d.color);
+      c.fillStyle = tint;
+      for (let i=-2;i<=2;i++) {
+        const y = i*17;
+        const reach = length*(1-Math.abs(i)*.12);
+        c.globalAlpha = alpha*(i===0 ? .85 : .48);
+        c.beginPath();
+        c.moveTo(-reach,y+6);
+        c.quadraticCurveTo(-reach*.42,y-7,-6,y*.8-2);
+        c.lineTo(-16,y*.8+3);
+        c.fill();
+      }
+      if (d.charged) {
+        c.globalAlpha = alpha;
+        bloom(c,-length*.45,0,length*.65,29,'#468aff',.45);
+        bloom(c,-length*.45,0,length*.59,4,'#eeffff',.88);
       }
       c.restore();
     }

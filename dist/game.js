@@ -399,9 +399,12 @@
   }
 
   function startNewCampaign() {
-    profile.cycleDeaths = 0;
-    profile.cycleBestCombo = 0;
-    profile.pendingReward = null;
+    // Keep unlock milestones and preferences separate from this run's build.
+    const fresh = initialProfile();
+    for (const key of ['bestScore', 'checkpoint', 'upgrades', 'shieldState', 'cycleDeaths',
+      'cycleBestCombo', 'cycleResult', 'pendingReward']) {
+      profile[key] = fresh[key];
+    }
     begin(1, 0);
   }
 
@@ -899,7 +902,7 @@
   });
 
   ui.startButton.addEventListener('click', startCampaign);
-  ui.newButton.addEventListener('click', () => showPanel('NEW RUN', '开始新的行动？', '<p>共享战役进度将回到第一周目的锈雨船坞，死亡次数重新统计。已选增益、最高积分和已解锁内容会保留。</p>', [
+  ui.newButton.addEventListener('click', () => showPanel('NEW RUN', '开始新的行动？', '<p>从第一周目的锈雨船坞重新出发。当前积分、最高积分、全部增益和护盾将清零，死亡次数与连击纪录重新统计。已解锁角色和首领连战进度保留。</p>', [
     { label: '重新出发', primary: true, run: startNewCampaign },
     { label: '返回', run: () => closePanel(true) },
   ]));
