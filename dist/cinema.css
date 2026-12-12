@@ -1,0 +1,151 @@
+/* Title screen */
+:root { --gutter:clamp(16px,5vw,120px); --coral:#ff604f; --bg:#060911 }
+body:not(.playing),body.playing { background:var(--bg) }
+body:not(.playing) .app-shell { width:100%; position:relative; isolation:isolate }
+body:not(.playing) .topbar { margin:0 var(--gutter); border-bottom:1px solid #fff2 }
+.save-reset,.developer-toggle { border-color:transparent }
+.controls-strip { display:none }
+.command-layout {
+  grid-template-areas:"hero hero hero" "pilot route rush";
+  grid-template-columns:1fr 1.1fr .85fr; gap:0 1.6vw;
+  padding:0 var(--gutter) 5vh; min-height:calc(100svh - 78px);
+  grid-template-rows:1fr auto;
+}
+.command-side { display:contents }
+.hero { position:static; isolation:auto; background:none; border:0; box-shadow:none; padding:5vh 0; min-height:0 }
+.hero::before,.hero::after,.pilot-console::before,.rush-console::after { display:none }
+.hero-art { background:linear-gradient(0deg,#060911 1%,#060911dc 16%,transparent 51%,#06091155 87%,#060911c9),linear-gradient(90deg,#060911ef,#090b16b5 27%,transparent 64%),url(hero.webp) 60% 28% / cover }
+.hero-grid { background:none; overflow:hidden; mask-image:linear-gradient(90deg,transparent,#000 60%) }
+.hero-grid i { position:absolute; inset:-30%; background:radial-gradient(ellipse 2px 4px,#ffd2ad,transparent) 0 0/233px 173px; transform:rotate(32deg); opacity:.7 }
+.hero-grid i:nth-child(2) { background-size:379px 263px; filter:blur(1px); animation-delay:-4s }
+.hero-grid i:last-child { background-size:191px 303px; opacity:.45; animation-delay:-7s }
+.hero-content { width:auto }
+.eyebrow { letter-spacing:.42em; color:#ff9479 }
+.eyebrow span { height:10px; width:5px; margin-right:17px; box-shadow:8px 0 #ff604faa,16px 0 #ff604f55 }
+h1 { width:clamp(295px,min(33vw,53vh),640px); margin:3vh 0 0; transform:none; text-shadow:none }
+.logotype { display:block; width:100%; color:#fff6e9; filter:drop-shadow(0 4px #ce3852) }
+h1 .subtitle { font:900 clamp(14px,1.5vw,26px)/1 Arial,sans-serif; letter-spacing:.45em; color:#fff4e6; margin:14px 0 0 4px; text-shadow:none }
+.hero-content p { color:#dddce7; margin:3vh 0; letter-spacing:.06em }
+.hero-actions .btn { min-height:52px; letter-spacing:.13em }
+#startButton { min-width:210px; justify-content:space-between; background:linear-gradient(100deg,#ff5047,#ff8660) }
+#startButton:hover { filter:brightness(1.2) }
+.hero-foot { position:static; background:none; border:none; padding:0; height:auto; gap:20px }
+.hero { flex-direction:column; align-items:flex-start; justify-content:center; gap:19px }
+.route-console { grid-area:route }
+.rush-console { grid-area:rush }
+.pilot-console,.route-console,.rush-console {
+  padding:18px 5%; min-height:141px; background:linear-gradient(115deg,#141a27ea,#101421a8);
+  border:0; border-top:1px solid #ffffff52; box-shadow:none; backdrop-filter:blur(14px);
+}
+.pilot-console { grid-template-columns:1fr 43%; grid-template-rows:auto auto auto; gap:6px; overflow:hidden; border-color:var(--pilot) }
+.pilot-portrait { grid-column:2; grid-row:1/4; height:100%; aspect-ratio:auto; border:0; mask-image:linear-gradient(90deg,transparent,#000 16%,#000 87%,transparent) }
+.pilot-portrait canvas { object-fit:cover }
+.pilot-reticle,.pilot-head .kicker,.pilot-info p,.rush-console p { display:none }
+.pilot-head > span:last-child { border:none; padding:0; letter-spacing:.2em }
+.pilot-info { justify-content:start }
+.pilot-info h2,.rush-console h2,.route-heading h2 { font-size:clamp(19px,1.7vw,28px) }
+.pilot-info > span { font-size:.67rem }
+.pilot-button,.rush-button { width:fit-content; clip-path:none; background:none; border:none; padding:0; min-height:32px; font-size:.84rem; color:#e9eaf2 }
+.pilot-button:hover,.rush-button:hover { color:#ff997b; background:none }
+.route-steps { margin:18px 0 13px; gap:4px }
+.route-step { font-size:0; min-height:6px; border:none; transform:skew(-20deg) }
+.route-step[aria-current=step] { box-shadow:0 0 12px #ff765689 }
+.rush-console { background:linear-gradient(90deg,#121321,#12132145),url(eclipse.webp) center 40%/cover; border-color:#ff8369 }
+.rush-kicker { color:#ffae91 }
+.rush-record { margin-top:0; color:#ddd3e4 }
+.rush-console.is-open .rush-button { padding:0 10px }
+.btn,.plain-btn,.rush-button { transition:color .2s,background-color .2s,filter .2s,transform .2s }
+.btn:hover { transform:translateY(-2px) }
+dialog { border-color:#ffffff38; box-shadow:0 32px 120px #000b }
+dialog::backdrop { backdrop-filter:blur(9px); background:#030710ab }
+
+/* Arena */
+.playing .app-shell { width:100% }
+.playing .topbar { padding-inline:2%; height:48px }
+.playing .brand-icon { width:30px; height:30px }
+.playing .wordmark b { font-size:17px }
+.playing .wordmark small { display:none }
+.game-top { padding:0 2% }
+.run-chapter { background:none; border:none; letter-spacing:.2em }
+.arena-edge { border:none; background:linear-gradient(#030617cc,transparent 24%,transparent 78%,#030617a8); box-shadow:inset 0 0 70px #04041880 }
+.hud { z-index:6 }
+.hud-player .hud-icon { background:linear-gradient(135deg,#0c1228,#070a18a8); transform:skewX(-6deg) }
+.life-track,.energy-track { border:1px solid #fff5; box-shadow:0 3px 9px #02041277 }
+.life-track span { background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#24133163 calc(10% - 2px) 10%),linear-gradient(90deg,#fa493a,#ffbb70) }
+.energy-track span { background:linear-gradient(90deg,#5598ff,var(--fighter)) }
+.hud-boss .life-track span { background:linear-gradient(95deg,#992abe,#ff3462 72%,#ff9565) }
+.hud-boss.is-telegraphing .life-track { box-shadow:0 0 18px #ff603aaa }
+.battle-banner { z-index:7; background:linear-gradient(90deg,transparent,#070c20cb,transparent); gap:10px }
+.battle-banner strong { font-style:italic; letter-spacing:.18em }
+.battle-banner small { display:flex; align-items:center; gap:14px; color:#ffad86 }
+.battle-banner small::before,.battle-banner small::after { content:""; height:1px; width:6vw; background:currentColor }
+.battle-hint { z-index:7 }
+.combat-bar { border:0; background:none; padding-inline:2% }
+@media (pointer:fine) and (min-width:851px) and (min-height:500px) {
+  .playing { display:grid; place-items:center }
+  .playing .app-shell { width:min(100%,calc((100dvh - 48px)*16/9)); position:relative }
+  .playing .topbar { padding-right:165px }
+  .game-top { position:absolute; top:-48px; height:48px; width:100%; pointer-events:none; display:flex; justify-content:center }
+  .stage-heading strong { font-size:.95rem }
+  .game-actions { position:absolute; right:1%; pointer-events:auto }
+  #gameScreen { position:relative }
+  .combat-bar { position:absolute; bottom:0; width:100%; z-index:6; background:linear-gradient(transparent,#050611ce); pointer-events:none }
+}
+@media(max-width:1000px) {
+  .pilot-info > span,.rush-glyph { display:none }
+  .command-layout { grid-template-columns:1fr 1fr .87fr }
+}
+@media(max-width:760px) {
+  .command-layout { grid-template-columns:1fr 1fr; grid-template-areas:"hero hero" "pilot pilot" "route rush"; gap:10px }
+  .hero-art { background:linear-gradient(0deg,#060911 0 28%,transparent 78%,#05091777),linear-gradient(90deg,#050814ac,transparent 80%),url(hero.webp) 76% 0/auto 72% no-repeat }
+  .hero { padding:clamp(82px,15vh,168px) 0 3vh }
+  h1 { width:min(64vw,310px) }
+  .hero-content p { font-size:.8rem }
+  .hero-actions .btn,#startButton { min-width:0; min-height:44px }
+  .hero-foot { font-size:.65rem; gap:10px }
+  .pilot-console,.route-console,.rush-console { padding:12px; min-height:120px }
+  .route-heading h2,.rush-console h2 { font-size:1rem }
+  .route-map svg,.wordmark small { display:none }
+  .route-steps { gap:2px }
+  .route-caption,.rush-record,.rush-kicker { font-size:.65rem }
+  .top-identity,.top-actions { gap:1px }
+  .top-actions .plain-btn span,.save-reset span,.developer-toggle span { display:none }
+  .top-actions .plain-btn svg,.save-reset svg,.developer-toggle svg { display:block; width:18px; height:18px }
+  .topbar .plain-btn { padding:8px }
+  .battle-banner { gap:3px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .hero-grid i { animation:embers 11s linear infinite }
+  .battle-banner:not([hidden]) { animation:reveal .38s ease-out }
+  .hero-content { animation:reveal .65s ease-out }
+}
+@keyframes embers { to { transform:rotate(32deg) translateY(-173px) } }
+@keyframes reveal { from { opacity:0; transform:translateY(12px) } }
+#musicButton[aria-pressed=false] { opacity:.48; text-decoration:line-through }
+@media(pointer:fine) and (min-width:851px) and (min-height:500px) {
+  .playing .app-shell { container-type:inline-size }
+  @container (max-width:1300px) {
+    .playing .top-actions .plain-btn span,.playing .top-divider { display:none }
+    .playing .top-actions { gap:2px }
+    .playing .topbar { padding-right:145px }
+    .game-actions { gap:0 }
+  }
+  @container (max-width:930px) {
+    .game-top { justify-content:flex-start; padding-left:106px }
+    .run-chapter { font-size:11px; padding:0 5px }
+  }
+}
+@media (max-height:730px) and (min-width:761px) {
+  .hero { gap:10px; padding:18px 0 }
+  .hero-content p { margin:15px 0 }
+  h1 { margin-top:14px; width:min(32vw,50vh) }
+  .command-layout { padding-bottom:16px; min-height:calc(100svh - 68px) }
+}
+@media (max-width:760px) {
+  .command-layout { padding-bottom:15px; min-height:calc(100svh - 61px) }
+}
+@media (max-width:360px) {
+  .route-map { font-size:.65rem; padding:0 }
+  .hero-actions .btn { font-size:.75rem; padding-inline:8px }
+  .route-heading h2 { font-size:.8rem }
+}

@@ -40,6 +40,8 @@ python -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 手机可横屏游玩，触控按钮位于战场下方。
 
+右上角的「配乐」可单独关闭战斗音乐，保留动作音效。「声音」控制全部声音。配乐随战区变化，首领登场、进入第二阶段时会改变节奏。开启系统的「减少动态效果」可减少残影和粒子。
+
 ## 项目结构
 
 | 文件 | 用途 |
@@ -48,6 +50,9 @@ python -m http.server 8000 --bind 127.0.0.1 --directory dist
 | [`dist/content.js`](dist/content.js) | 角色、敌人、关卡与周目配置 |
 | [`dist/engine.js`](dist/engine.js) | 移动、碰撞、战斗与关卡推进 |
 | [`dist/game.js`](dist/game.js) | 游戏界面、输入、存档与 Web Audio 音效 |
+| [`dist/cinema.css`](dist/cinema.css) | 主菜单、战场布局与响应式界面 |
+| [`dist/light.js`](dist/light.js) | 动态光照、残影、首领光环与街面倒影 |
+| [`dist/score.js`](dist/score.js) | Web Audio 实时合成配乐 |
 | [`dist/render.js`](dist/render.js) | Canvas 2D 战场与角色渲染 |
 | [`dist/city-map.js`](dist/city-map.js) | 交互式行动地图 |
 

@@ -169,6 +169,7 @@
       this.time = 0;
       this.flashes = [];
       this.bossCues = [];
+      this.light = new window.NeonLight();
       this.hitCues = [];
       this.motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
       this.backdrops = new Map();
@@ -286,18 +287,21 @@
       this.time = 0;
       this.flashes = [];
       this.bossCues = [];
+      this.light = new window.NeonLight();
       this.hitCues = [];
     }
 
     event(event, detail = {}) {
       const type = typeof event === "string" ? event : event?.type;
       const data = typeof event === "string" ? detail : event || {};
+      this.light.emit(type, data);
       const color = data.color || data.source?.color || "#80eaff";
       if (type === "ultimate" || type === "parry" || type === "clear" || type === "stageClear") {
         this.flashes.push({ color, life: 0.23 });
       }
       if (type === "stage") {
         this.bossCues = [];
+        this.light = new window.NeonLight();
         this.hitCues = [];
       }
       if (type === "hit" && data.target) {
@@ -381,6 +385,7 @@
           this.drawBossWarning(ctx, enemy, state.arena, ground);
         }
       }
+      this.light.back(ctx, state, bossTime, frozen ? 0 : dt, this, reduced);
       const actors = [...enemies, state.player].sort((a, b) => Number(b.kind === "boss") - Number(a.kind === "boss") || a.y - b.y);
       for (const actor of actors) {
         const margin = actor.kind === "boss" ? 365 : 160;
@@ -411,8 +416,9 @@
         if (effect.fighterId === "dragon") continue;
         if (!this.drawSkyRelease(ctx, effect, reduced) && !fighterEffects?.effect(ctx, effect, fxTime, reduced) && !bossArt?.effect(ctx, effect, bossTime, reduced)) this.drawEffect(ctx, effect);
       }
+      this.light.front(ctx, dt, reduced);
       ctx.restore();
-
+      if (!skyArt) this.light.reflection(ctx, ground, bossTime);
       this.drawAtmosphere(ctx, district, state.stage);
       this.drawScreenFlash(ctx, dt);
     }
@@ -1366,12 +1372,30 @@
       this.drawArm(ctx, [shoulder[0] - 8, shoulder[1] + 1], farHand, lighting, true, bulk || boss);
       this.drawTorso(ctx, style, shoulder, hip, lighting, accent, actor.hitFlash > 0);
       this.drawHead(ctx, style, head, lighting, accent, stage);
+      if (isPlayer) {
+        const [x, y] = shoulder;
+        const plate = ctx.createLinearGradient(x - 15, y - 5, x + 3, y + 14);
+        plate.addColorStop(0, accent);
+        plate.addColorStop(.22, "#52627e");
+        plate.addColorStop(.55, "#232f4e");
+        plate.addColorStop(1, "#080f24");
+        polygon(ctx, [[x-19,y+4],[x-14,y-5],[x-6,y-7],[x+2,y+1],[x-4,y+10],[x-15,y+9]], plate, INK, 1.45);
+        line(ctx,x-17,y+3,x-12,y-4,color,1.4);
+        for (let j=0;j<3;j++) line(ctx,x-11+j*3,y+1,x-13+j*3,y+5,"#0a1528",1.5);
+        line(ctx,hip[0]-11,hip[1],hip[0]-16,hip[1]+9,accent,2.1);
+        glow(ctx,head[0]+9,head[1]-3,14,color,.29);
+        glow(ctx,head[0]+9,head[1]-3,5,color,.47);
+      }
 
       const sweep = combatMove ? Math.sin(fraction * Math.PI * 1.16) : 0;
       const reaching = pose?.arm ?? (combatMove ? [24 + sweep * 27, -57 + sweep * (style === "cowboy" || style === "shot" ? 0 : -9)] : guard ? [21, -61] : [12 - stride * 8, -39 - Math.abs(stride) * 7]);
       const hand = [reaching[0] + brace * (pose ? 0.4 : 1), reaching[1] + bounce * (pose ? 0.3 : 1)];
       this.drawArm(ctx, [shoulder[0] + 8, shoulder[1]], hand, lighting, false, bulk || boss || style === "monk");
       this.drawWeapon(ctx, style, hand, lighting, accent, combatMove, fraction, actor.action, stage, pose?.weapon);
+      if (isPlayer && !dead) {
+        glow(ctx, hand[0], hand[1], combatMove ? 31 : 15, color, combatMove ? .52 : .26);
+        line(ctx,hand[0]-3,hand[1]-2,hand[0]+2,hand[1]-3,"#d6faff",1.3);
+      }
       if (energyReady) ctx.restore();
 
       if (guard && (style === "guard" || !enemy && actor.action === "guard")) {
@@ -1567,6 +1591,8 @@
         line(ctx, 0, 8, 11, 7, accent + "a2", 1.25);
       } else if (style === "ninja" || style === "leap") {
         polygon(ctx, [[-16, -4], [-14, -13], [-3, -25], [8, -20], [17, -10], [12, -4], [3, -7], [-6, -3]], "#273958", INK, 2.1);
+        polygon(ctx,[[-14,-13],[-3,-24],[8,-19],[15,-11],[-1,-15]],"#496083");
+        polygon(ctx,[[-13,-12],[-1,-15],[14,-10],[-5,-9]],"#101934");
         line(ctx, -11, -13, -3, -23, color, 1.4);
         line(ctx, -2, -6, 14, -7, accent, 1.3);
         line(ctx, 0, -2, 11, -3, color, 2.5);

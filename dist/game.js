@@ -18,10 +18,6 @@
 
   const SAVE_KEY = 'neon-requiem-arcade-v1';
   const SKILL_COOLDOWN = 2;
-  const STAGE_BASS = [55, 55, 65.4, 49, 55, 73.4, 65.4, 49];
-  const BOSS_BASS = [49, 49, 58.27, 49, 49, 65.41, 58.27, 43.65, 49, 49, 73.42, 65.41, 58.27, 58.27, 51.91, 43.65];
-  const BOSS_ARP = [0, 7, 12, 15, 12, 7, 10, 7];
-  const BOSS_TRANSPOSE = [0, 2, -2, 3, -1, -4, 5, -5, 1, -3, 4, 7, -2, 2, -5];
   const ordinal = (index) => String(index + 1).padStart(2, '0');
   const icon = (name) => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const valueInRange = (value, max) => Math.min(max, Math.max(0, Math.floor(Number(value) || 0)));
@@ -67,7 +63,7 @@
 
   function initialProfile() {
     return {
-      selected: fighters[0].id, sound: true, developerMode: false, bestScore: 0, clearedCycle: 0, reachedStage: 0,
+      selected: fighters[0].id, music: true, sound: true, developerMode: false, bestScore: 0, clearedCycle: 0, reachedStage: 0,
       campaignCleared: false, campaignLength: levels.length, shieldLayerCapacity: shieldPerLayer,
       rushBest: 0, checkpoint: null, upgrades: readUpgrades(), shieldState: { layers: 0, ratio: 0 },
       cycleDeaths: 0, cycleBestCombo: 0, cycleResult: null, pendingReward: null,
@@ -125,6 +121,7 @@
     }
     const save = {
       ...initialProfile(),
+      music: stored.music !== false,
       sound: stored.sound !== false,
       developerMode: stored.developerMode === true,
       bestScore: valueInRange(stored.bestScore, Number.MAX_SAFE_INTEGER),
@@ -165,9 +162,7 @@
   let master = null;
   let impactBuffer = null;
   let lastImpactAt = -Infinity;
-  let nextBeat = 0;
-  let beat = 0;
-  let bossMusic = false;
+  let scoreTrack;
   let hudStage = null;
   let pickupNotice = null;
   let rolePreview = null;
@@ -389,9 +384,7 @@
     }
     releaseInputs();
     accumulator = 0;
-    nextBeat = 0;
-    beat = 0;
-    bossMusic = false;
+    scoreTrack?.reset();
     updateHud(state);
     renderer.render(state, 0, state.time);
     window.scrollTo(0, 0);
@@ -629,6 +622,7 @@
       ui.developerIndicator.hidden = !state.developerMode;
       ui.gameStage.textContent = level.name;
       ui.hudName.textContent = player.fighter.name;
+      ui.arena.style.setProperty('--fighter', player.fighter.color);
       ui.hudIcon.style.setProperty('--fighter', player.fighter.color);
       ui.hudIcon.innerHTML = icon(player.fighter.id);
       ui.hudSkill.style.setProperty('--fighter', player.fighter.color);
@@ -711,7 +705,7 @@
             engine.step(1 / 60, readInputs());
             accumulator -= 1 / 60;
           }
-          soundtrack(state);
+
         }
         if (bannerTimeout > 0) {
           bannerTimeout -= dt;
@@ -730,12 +724,19 @@
     } else if (!ui.panel.open && !document.hidden) {
       homeRenderer.renderFighter(homeFighter, (now - homePreviewAt) / 1000);
     }
+    if (scoreTrack && audioContext.state === 'running') {
+      const active = profile.sound && profile.music && mode === 'game' && !ui.panel.open &&
+        engine.state.status === 'playing' && !(engine.state.timeStopRemaining > 0);
+      scoreTrack.setActive(active);
+      if (active) scoreTrack.tick(engine.state);
+    }
     requestAnimationFrame(frame);
   }
 
   function updateSoundButton() {
+    $('musicButton').setAttribute('aria-pressed', String(profile.music && profile.sound));
     ui.soundButton.setAttribute('aria-pressed', String(profile.sound));
-    ui.soundButton.setAttribute('aria-label', profile.sound ? '关闭音效' : '开启音效');
+    ui.soundButton.setAttribute('aria-label', profile.sound ? '关闭全部声音' : '开启声音');
     ui.soundButton.querySelector('use').setAttribute('href', `#i-${profile.sound ? 'sound' : 'mute'}`);
   }
 
@@ -748,6 +749,7 @@
         audioContext = new Audio();
         master = audioContext.createGain();
         master.gain.value = .27;
+        scoreTrack = new window.NeonScore(audioContext, master);
         const compressor = audioContext.createDynamicsCompressor();
         compressor.threshold.value = -17;
         compressor.knee.value = 22;
@@ -821,6 +823,15 @@
   }
 
   function cue(event, detail = {}) {
+    if (!profile.sound || audioContext?.state !== 'running') return;
+    const timbre = { ninja:1.24, pirate:.58, cowboy:1.48, monk:.72, mage:1.78, dragon:.9, ronin:1.08 }[detail.source?.fighter?.id] || 1;
+    if (['dash','skill','ultimate','attack'].includes(event)) {
+      impactNoise((detail.ranged ? 5500 : 2260)*timbre,.16,event === 'attack' ? .24 : .39,1.3);
+    }
+    if (event === 'boss' || event === 'ultimate' || (event === 'kill' && detail.target?.kind === 'boss')) {
+      tone(114,33,.83,.56,'sine');
+      for (let i=0;i<4;i++) impactNoise(1850/(i+1),.18,.37,1,i*.095);
+    }
     switch (event) {
       case 'select': tone(430, 670, .11, .17); break;
       case 'start': tone(145, 350, .22, .3, 'triangle'); break;
@@ -838,8 +849,13 @@
         break;
       case 'dash': tone(325, 66, .19, .1, 'triangle'); break;
       case 'guard': tone(310, 190, .09, .16, 'square'); break;
-      case 'parry': tone(855, 1200, .25, .18, 'triangle'); break;
-      case 'skill': tone(205, 610, .29, .18, 'square'); break;
+      case 'parry':
+        [855,1290,2190].forEach(hz => tone(hz,hz*.97,.52,.17,'sine'));
+        impactNoise(4800,.09,.48);
+        break;
+      case 'skill':
+        [1,1.5,2].forEach((ratio,i) => tone(180*timbre*ratio,340*timbre*ratio,.36,.18,'triangle',i*.044));
+        break;
       case 'ultimate': tone(70, 37, .58, .38, 'sawtooth'); tone(185, 680, .46, .21, 'triangle', .06); break;
       case 'energyReady': [523, 784, 1047].forEach((note, i) => tone(note, note * 1.04, .2, .22, 'triangle', i * .07)); break;
       case 'reward': [392, 587, 784].forEach((note, i) => tone(note, note * 1.035, .26, .21, 'triangle', i * .06)); break;
@@ -873,38 +889,14 @@
     }
   }
 
-  function soundtrack(state) {
-    if (!profile.sound || audioContext?.state !== 'running' || state.timeStopRemaining > 0) return;
-    const now = audioContext.currentTime;
-    const boss = state.boss?.hp > 0 ? state.boss : null;
-    if (Boolean(boss) !== bossMusic) {
-      bossMusic = Boolean(boss);
-      beat = 0;
-      nextBeat = now + .02;
-    }
-    if (nextBeat < now - .1) nextBeat = now + .015;
-    if (nextBeat > now + .035) return;
-    const offset = Math.max(0, nextBeat - now);
-    if (boss) {
-      const overdrive = boss.phase === 2;
-      const note = BOSS_BASS[beat % BOSS_BASS.length] * 2 ** (BOSS_TRANSPOSE[state.stage] / 12);
-      const lead = note * 4 * 2 ** (BOSS_ARP[beat % BOSS_ARP.length] / 12);
-      tone(note, note * .98, .135, .16, 'sawtooth', offset);
-      tone(note / 2, note / 2.03, .13, .19, 'sine', offset);
-      if (beat % 4 === 0) tone(155, 32, .15, .33, 'sine', offset);
-      impactNoise(beat % 4 === 2 ? 2400 : 6800, beat % 4 === 2 ? .082 : .035, beat % 4 === 2 ? .24 : .10, .8, offset);
-      if (beat % 2 === 1 || overdrive) tone(lead, lead * .984, .105, overdrive ? .115 : .085, 'triangle', offset);
-      if (beat % 8 === 4) tone(note * 3, note * 3.03, .23, .075, 'square', offset);
-      nextBeat += overdrive ? .15 : .168;
-    } else {
-      const note = STAGE_BASS[beat % STAGE_BASS.length] * (1 + state.stage * .049);
-      tone(note, note * .88, .19, .18, 'triangle', offset);
-      if (beat % 2 === 0) tone(132, 34, .15, .20, 'sine', offset);
-      if (beat % 4 === 1) tone(note * 6, note * 6.01, .27, .075, 'triangle', offset);
-      nextBeat += .24;
-    }
-    beat += 1;
-  }
+  $('musicButton').addEventListener('click', () => {
+    profile.music = !profile.sound || !profile.music;
+    if (profile.music) profile.sound = true;
+    saveProfile();
+    updateSoundButton();
+    wakeAudio();
+    cue('select');
+  });
 
   ui.startButton.addEventListener('click', startCampaign);
   ui.newButton.addEventListener('click', () => showPanel('NEW RUN', '开始新的行动？', '<p>共享战役进度将回到第一周目的锈雨船坞，死亡次数重新统计。已选增益、最高积分和已解锁内容会保留。</p>', [

@@ -9,6 +9,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23101019'/%3E%3Cpath d='M12 34h13l8-19 8 33 6-14h6' fill='none' stroke='%23ff5c54' stroke-width='5'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="city-map.css">
+  <link rel="stylesheet" href="cinema.css">
 </head>
 <body>
   <svg class="symbol-bank" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -49,11 +50,12 @@
   </svg>
   <div class="app-shell">
     <header class="topbar">
-      <div class="top-identity"><button class="wordmark" id="homeButton" type="button" aria-label="返回主菜单"><span class="brand-icon"><svg><use href="#i-logo"/></svg></span><span><b>逆海</b><small>NEON REQUIEM</small></span></button><button class="plain-btn save-reset" id="resetButton" type="button" title="将本地存档恢复为初始状态"><svg aria-hidden="true"><use href="#i-reset"/></svg><span>归零</span></button><button class="plain-btn developer-toggle" id="developerButton" type="button" aria-pressed="false" title="开启后无敌，所有攻击一击击杀"><svg aria-hidden="true"><use href="#i-developer"/></svg><span>开发者模式</span></button></div>
+      <div class="top-identity"><button class="wordmark" id="homeButton" type="button" aria-label="返回主菜单"><span class="brand-icon"><svg><use href="#i-logo"/></svg></span><span><b>逆海</b><small>NEON REQUIEM</small></span></button><button class="plain-btn save-reset" id="resetButton" aria-label="归零" type="button" title="将本地存档恢复为初始状态"><svg aria-hidden="true"><use href="#i-reset"/></svg><span>归零</span></button><button class="plain-btn developer-toggle" id="developerButton" aria-label="开发者模式" type="button" aria-pressed="false" title="开启后无敌，所有攻击一击击杀"><svg aria-hidden="true"><use href="#i-developer"/></svg><span>开发者模式</span></button></div>
       <nav class="top-actions" aria-label="主菜单">
-        <button class="plain-btn" id="mapButton" type="button"><svg><use href="#i-map"/></svg><span>行动地图</span></button>
+        <button class="plain-btn" id="mapButton" aria-label="行动地图" type="button"><svg><use href="#i-map"/></svg><span>行动地图</span></button>
         <span class="top-divider"></span>
-        <button class="plain-btn sound-button" id="soundButton" type="button" aria-pressed="true" aria-label="关闭音效"><svg><use href="#i-sound"/></svg><span>音效</span></button>
+        <button class="plain-btn" id="musicButton" type="button" aria-label="战斗配乐" aria-pressed="true" title="战斗配乐"><svg viewBox="0 0 24 24"><path d="M9 18V6l12-3v12M9 10l12-3"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/></svg><span>配乐</span></button>
+        <button class="plain-btn sound-button" id="soundButton" type="button" aria-pressed="true" aria-label="关闭音效"><svg><use href="#i-sound"/></svg><span>声音</span></button>
       </nav>
     </header>
 
@@ -62,11 +64,22 @@
         <div class="command-layout">
           <div class="hero">
           <div class="hero-art" aria-hidden="true"></div>
-          <div class="hero-grid" aria-hidden="true"></div>
+          <div class="hero-grid" aria-hidden="true"><i></i><i></i><i></i></div>
           <div class="hero-content">
             <div class="eyebrow"><span></span> 临渊城战役</div>
-            <h1><span>NEON</span><span>REQUIEM<span class="title-period">.</span></span><span class="sr-only">逆海</span></h1>
-            <p>每到午夜，黑潮就会重启临渊城。穿过蚀日王座，追踪逃入天空之域的源信号。</p>
+            <h1 aria-label="逆海 NEON REQUIEM">
+              <svg class="logotype" viewBox="0 0 370 151" aria-hidden="true">
+                <g transform="translate(31 2) skewX(-12)" fill="currentColor" stroke="none">
+                  <path d="M0 6h22l17 28H16zM0 48h35v62l15 13h119l-15 20H42l-18-14-24 17v-24l14-11V67H0z"/>
+                  <path d="M52 0h22l11 22H62zm73 0h23l-17 22h-22zM43 25h112l-9 18H43zm44 16h21v34l-5 20-20 24H54l26-28 7-19zM47 51h19v22h56V51h20v40H47z"/>
+                  <path d="M171 5h22l16 26h-23zm-2 40h23l15 26h-23zm16 38h23l-18 59h-24zM229 0h23l-5 11h84l-9 17h-85l-7 11h-23z"/>
+                  <path fill-rule="evenodd" d="M226 35h94l-6 78h13l-7 17h-8l-3 14h-36l-6-13h22l2-3h-80zm18 17-10 61h59l5-61z"/>
+                  <path d="M204 72h129l-7 16H202zm49-17h21l8 14h-21zm-6 36h21l9 17h-21z"/>
+                </g>
+              </svg>
+              <span class="subtitle">NEON REQUIEM</span>
+            </h1>
+            <p>午夜，黑潮将再次重启临渊城。<br>穿过蚀日王座，追踪天空之域的源信号。</p>
             <div class="hero-actions">
               <button class="btn btn-primary" id="startButton" type="button"><svg><use href="#i-play"/></svg><span id="startLabel">开始行动</span><kbd>ENTER</kbd></button>
               <button class="btn btn-secondary" id="helpButton" type="button"><svg><use href="#i-keys"/></svg>操作指南</button>
@@ -146,6 +159,8 @@
   <script src="sky-minions.js" defer></script>
   <script src="sky-art.js" defer></script>
   <script src="fighter-effects.js" defer></script>
+  <script src="light.js" defer></script>
+  <script src="score.js" defer></script>
   <script src="render.js" defer></script>
   <script src="city-map.js" defer></script>
   <script src="game.js" defer></script>
